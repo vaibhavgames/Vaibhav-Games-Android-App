@@ -1,0 +1,282 @@
+.shogi-stage {
+  width: min(100%, 560px, calc(100vh - 190px));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shogi-hand-tray {
+  min-height: 44px;
+  padding: 5px 8px;
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hand-empty-label {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.hand-piece-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid #9d7b41;
+  background: linear-gradient(180deg, #f3dca8 0%, #e0ba72 100%);
+  color: #1c160d;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.hand-piece-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.hand-piece-btn.selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.hand-piece-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.hand-count {
+  font-size: 0.7rem;
+  background: rgba(28, 22, 13, 0.16);
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+.shogi-board-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  grid-template-rows: 16px minmax(0, 1fr);
+  gap: 3px;
+  width: 100%;
+}
+
+.shogi-coords-top {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  text-align: center;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.shogi-coords-right {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(9, 1fr);
+  align-items: center;
+  justify-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.shogi-board {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-rows: repeat(9, 1fr);
+  background: #8a6431;
+  border: 3px solid #5e421d;
+  border-radius: 3px;
+  gap: 1px;
+  box-shadow: var(--shadow-board);
+}
+
+.shogi-row {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 1px;
+}
+
+.shogi-sq {
+  appearance: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: linear-gradient(135deg, #ecd099 0%, #dfc084 100%);
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.shogi-sq.clickable {
+  cursor: pointer;
+}
+
+.shogi-sq.selected {
+  background: #cbe3a4;
+  box-shadow: inset 0 0 0 2px #4e7d19;
+}
+
+.shogi-sq.last-move {
+  background: #ead97a;
+}
+
+.shogi-sq.in-check {
+  background: #e5938c;
+  box-shadow: inset 0 0 0 2px #b42318;
+}
+
+.shogi-sq.legal-dest::after {
+  content: "";
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(20, 85, 30, 0.48);
+  pointer-events: none;
+}
+
+.shogi-sq.legal-cap::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 3px solid rgba(180, 35, 24, 0.65);
+  pointer-events: none;
+}
+
+.shogi-sq:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.koma {
+  position: relative;
+  width: 82%;
+  height: 88%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #1c160d;
+  font-weight: 800;
+  pointer-events: none;
+  padding-top: 10%;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+.koma::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #fae8be 0%, #e4c17a 100%);
+  clip-path: polygon(50% 3%, 90% 24%, 95% 96%, 5% 96%, 10% 24%);
+  z-index: 0;
+}
+
+.koma > span {
+  position: relative;
+  z-index: 1;
+}
+
+.koma.gote:not(.intl) {
+  transform: rotate(180deg);
+}
+
+.koma.gote.intl {
+  padding-top: 0;
+  padding-bottom: 10%;
+}
+
+.koma.gote.intl::before {
+  transform: rotate(180deg);
+}
+
+.koma.promo .koma-kanji,
+.koma.promo .koma-sub {
+  color: #b42318;
+}
+
+.koma-kanji {
+  font-size: clamp(0.95rem, 2.7vw, 1.45rem);
+  line-height: 1;
+}
+
+.koma.intl .koma-kanji {
+  font-size: clamp(0.9rem, 2.2vw, 1.35rem);
+  letter-spacing: -0.02em;
+}
+
+.koma-sub {
+  font-size: clamp(0.42rem, 0.72vw, 0.54rem);
+  font-weight: 700;
+  color: rgba(28, 22, 13, 0.72);
+  letter-spacing: 0.01em;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.shogi-promo-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-backdrop);
+  display: grid;
+  place-items: center;
+  z-index: 80;
+  padding: 16px;
+}
+
+.shogi-promo-backdrop.hidden {
+  display: none;
+}
+
+.shogi-promo-dialog {
+  width: min(100%, 340px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-board);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.shogi-promo-dialog h2,
+.shogi-promo-dialog p {
+  margin: 0;
+}
+
+.shogi-promo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#promo-cancel-btn {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 520px) {
+  .koma-sub {
+    display: none;
+  }
+}

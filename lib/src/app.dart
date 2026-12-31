@@ -1,0 +1,42 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vaibhav_games/src/constants.dart';
+import 'package:vaibhav_games/src/service/local_server_provider.dart';
+import 'package:vaibhav_games/src/service/settings_repository.dart';
+import 'package:vaibhav_games/src/tab_scaffold.dart';
+import 'package:vaibhav_games/src/theme.dart';
+
+/// Top-level app widget modeled after `lichess-org/mobile/lib/src/app.dart`.
+class VaibhavGamesApp extends ConsumerStatefulWidget {
+  const VaibhavGamesApp({super.key});
+
+  @override
+  ConsumerState<VaibhavGamesApp> createState() => _VaibhavGamesAppState();
+}
+
+class _VaibhavGamesAppState extends ConsumerState<VaibhavGamesApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Warm up the loopback asset server on app launch so opening any game is instant.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(localServerReadyProvider);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(appSettingsProvider);
+
+    return MaterialApp(
+      title: kAppName,
+      debugShowCheckedModeBanner: false,
+      theme: VaibhavTheme.light(),
+      darkTheme: VaibhavTheme.dark(),
+      themeMode: settings.themeMode,
+      home: const MainTabScaffold(),
+    );
+  }
+}

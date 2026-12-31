@@ -1,0 +1,51 @@
+/* =========================================================================
+   Vaibhav Games — Android Mobile WebView Polish
+   Removes redundant web navigation chrome inside the Flutter tab scaffold
+   while preserving 100% of every game's board, controls, clocks, history,
+   modals, replays, and export buttons.
+   ========================================================================= */
+
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[data-square],
+.square,
+.cell,
+.board-cell,
+.col-btn,
+.shogi-sq,
+.go-intersection {
+  touch-action: manipulation;
+}
+
+html[data-vaibhav-chrome="compact"] .site-nav,
+html[data-vaibhav-chrome="compact"] .site-footer {
+  display: none !important;
+}
+
+html[data-vaibhav-chrome="compact"] .app,
+html[data-vaibhav-chrome="compact"] .page,
+html[data-vaibhav-chrome="compact"] .game-shell,
+html[data-vaibhav-chrome="compact"] main {
+  padding-top: 8px !important;
+  padding-bottom: 16px !important;
+}
+
+@media (max-width: 600px) {
+  html[data-vaibhav-chrome="compact"] main {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  /* Ensure comfortable touch targets on compact controls */
+  .seg-btn,
+  .chip-btn,
+  .btn {
+    min-height: 36px;
+  }
+}

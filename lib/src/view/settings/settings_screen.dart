@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/constants.dart';
+import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/service/arcade_repository.dart';
 import 'package:vaibhav_games/src/service/settings_repository.dart';
 import 'package:vaibhav_games/src/service/share_service.dart';
@@ -134,6 +135,44 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Text(
+                        'Sound Pack',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textStrong,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        settings.soundPack.label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: palette.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SegmentedButton<VaibhavSoundPack>(
+                    segments: [
+                      for (final pack in VaibhavSoundPack.values)
+                        ButtonSegment(
+                          value: pack,
+                          label: Text(pack.label),
+                        ),
+                    ],
+                    selected: {settings.soundPack},
+                    onSelectionChanged: (val) => ref
+                        .read(appSettingsProvider.notifier)
+                        .setSoundPack(val.first),
+                  ),
+                  const SizedBox(height: 16),
+                  const _PieceThemeSettingsSection(),
                 ],
               ),
             ),
@@ -283,7 +322,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: Icon(Icons.info_outline_rounded),
                   title: Text(kAppName),
                   subtitle: Text(
-                    'Version 1.0.0 • Offline-first board games inspired by lichess-org/mobile',
+                    'Version 1.1.0 • Offline-first board games inspired by lichess-org/mobile',
                   ),
                 ),
                 const Divider(),
@@ -333,6 +372,83 @@ class _SettingsHeader extends StatelessWidget {
         title,
         style: Styles.sectionTitle.copyWith(color: context.palette.textMuted),
       ),
+    );
+  }
+}
+
+class _PieceThemeSettingsSection extends ConsumerStatefulWidget {
+  const _PieceThemeSettingsSection();
+
+  @override
+  ConsumerState<_PieceThemeSettingsSection> createState() =>
+      _PieceThemeSettingsSectionState();
+}
+
+class _PieceThemeSettingsSectionState
+    extends ConsumerState<_PieceThemeSettingsSection> {
+  String _selectedGameId = 'chess';
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final settings = ref.watch(appSettingsProvider);
+    final game = findGameMeta(_selectedGameId) ?? kAllGames.first;
+    final activeTheme = settings.pieceThemeFor(game.id);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Piece Theme',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: palette.textStrong,
+              ),
+            ),
+            const Spacer(),
+            DropdownButton<String>(
+              value: game.id,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final g in kAllGames)
+                  DropdownMenuItem(
+                    value: g.id,
+                    child: Text(
+                      g.shortName,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ),
+              ],
+              onChanged: (next) {
+                if (next != null) setState(() => _selectedGameId = next);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final option in game.pieceThemes)
+              ChoiceChip(
+                label: Text(option.label),
+                selected: activeTheme == option.value,
+                onSelected: (_) => ref
+                    .read(appSettingsProvider.notifier)
+                    .setPieceTheme(game.id, option.value),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

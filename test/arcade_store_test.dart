@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vaibhav_games/src/model/app_settings.dart';
 import 'package:vaibhav_games/src/model/arcade_store.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/model/glicko2.dart';
+import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
 void main() {
   test('contains all 8 games from vaibhavgames.github.io', () {
@@ -19,6 +21,55 @@ void main() {
       'shogi',
       'go',
     });
+  });
+
+  test('includes all 10 board themes and 3 sound packs from website', () {
+    expect(
+      VaibhavBoardTheme.values.map((t) => t.id).toList(),
+      [
+        'brown',
+        'green',
+        'blue',
+        'purple',
+        'slate',
+        'wood',
+        'maple',
+        'ocean',
+        'newspaper',
+        'obsidian',
+      ],
+    );
+    expect(VaibhavBoardTheme.fromId('newspaper').label, 'Print');
+    expect(VaibhavBoardTheme.fromId('unknown'), VaibhavBoardTheme.brown);
+
+    expect(
+      VaibhavSoundPack.values.map((p) => p.id).toList(),
+      ['standard', 'wood', 'minimal'],
+    );
+    expect(VaibhavSoundPack.fromId('wood'), VaibhavSoundPack.wood);
+    expect(VaibhavSoundPack.fromId('invalid'), VaibhavSoundPack.standard);
+  });
+
+  test('every game defines piece themes and AppSettings resolves defaults/overrides', () {
+    for (final game in kAllGames) {
+      expect(game.pieceThemes, isNotEmpty, reason: '${game.id} missing pieceThemes');
+      expect(
+        game.pieceThemes.any((t) => t.value == game.defaultPieceTheme),
+        isTrue,
+        reason: '${game.id} defaultPieceTheme not in pieceThemes',
+      );
+    }
+
+    const defaults = AppSettings();
+    expect(defaults.pieceThemeFor('chess'), 'cburnett');
+    expect(defaults.pieceThemeFor('shogi'), 'english');
+    expect(defaults.pieceThemeFor('go'), 'classic');
+
+    final custom = defaults.copyWith(
+      pieceThemes: {'chess': 'merida', 'shogi': 'invalid_theme'},
+    );
+    expect(custom.pieceThemeFor('chess'), 'merida');
+    expect(custom.pieceThemeFor('shogi'), 'english');
   });
 
   test('Glicko2Helper formats provisional and established ratings', () {

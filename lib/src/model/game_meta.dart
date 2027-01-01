@@ -26,6 +26,8 @@ class GameMeta {
     this.variants = const [],
     this.defaultVariant,
     this.hasShogiPieceSet = false,
+    this.pieceThemes = const [],
+    this.defaultPieceTheme = 'classic',
   });
 
   final String id;
@@ -43,6 +45,8 @@ class GameMeta {
   final List<GameSideOption> variants;
   final String? defaultVariant;
   final bool hasShogiPieceSet;
+  final List<GameSideOption> pieceThemes;
+  final String defaultPieceTheme;
 
   bool get hasVariants => variants.length > 1;
 }
@@ -63,6 +67,15 @@ const List<GameMeta> kAllGames = [
     sideOptions: [
       GameSideOption(value: 'w', label: 'White'),
       GameSideOption(value: 'b', label: 'Black'),
+    ],
+    defaultPieceTheme: 'cburnett',
+    pieceThemes: [
+      GameSideOption(value: 'cburnett', label: 'CBurnett'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'merida', label: 'Merida'),
+      GameSideOption(value: 'geometric', label: 'Geometric'),
+      GameSideOption(value: 'neo', label: 'Neo'),
+      GameSideOption(value: 'outline', label: 'Outline'),
     ],
     svgIcon: '''
 <svg viewBox="0 0 45 45" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -86,6 +99,14 @@ const List<GameMeta> kAllGames = [
     sideOptions: [
       GameSideOption(value: 'g', label: 'Gold'),
       GameSideOption(value: 's', label: 'Silver'),
+    ],
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'minimal', label: 'Minimal'),
+      GameSideOption(value: 'bold', label: 'Bold'),
+      GameSideOption(value: 'wooden', label: 'Wood'),
     ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -111,6 +132,14 @@ const List<GameMeta> kAllGames = [
     ],
     variants: [GameSideOption(value: 'international', label: 'International 10×10')],
     defaultVariant: 'international',
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'flat', label: 'Flat'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'wood', label: 'Wood'),
+      GameSideOption(value: 'contrast', label: 'Contrast'),
+    ],
     svgIcon: '''
 <svg viewBox="0 0 45 45" fill="none" xmlns="http://www.w3.org/2000/svg">
   <circle cx="22.5" cy="22.5" r="16.5" fill="#e6e3df" stroke="#5c5954" stroke-width="2"/>
@@ -135,6 +164,14 @@ const List<GameMeta> kAllGames = [
       GameSideOption(value: 'X', label: 'X (First)'),
       GameSideOption(value: 'O', label: 'O (Second)'),
     ],
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'brush', label: 'Brush'),
+      GameSideOption(value: 'neon', label: 'Neon'),
+      GameSideOption(value: 'minimal', label: 'Minimal'),
+    ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
   <path d="M5 10l9 9M14 10l-9 9" stroke="#3692e7" stroke-width="3.2" stroke-linecap="round"/>
@@ -156,6 +193,14 @@ const List<GameMeta> kAllGames = [
     sideOptions: [
       GameSideOption(value: 'b', label: 'Black'),
       GameSideOption(value: 'w', label: 'White'),
+    ],
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'flat', label: 'Flat'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'wood', label: 'Wood'),
+      GameSideOption(value: 'contrast', label: 'Contrast'),
     ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -181,6 +226,14 @@ const List<GameMeta> kAllGames = [
     sideOptions: [
       GameSideOption(value: 'r', label: 'Red'),
       GameSideOption(value: 'y', label: 'Yellow'),
+    ],
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'flat', label: 'Flat'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'pattern', label: 'Pattern'),
+      GameSideOption(value: 'glass', label: 'Glass'),
     ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -210,6 +263,14 @@ const List<GameMeta> kAllGames = [
       GameSideOption(value: 'w', label: 'Gote (White)'),
     ],
     hasShogiPieceSet: true,
+    defaultPieceTheme: 'english',
+    pieceThemes: [
+      GameSideOption(value: 'english', label: 'English'),
+      GameSideOption(value: 'kanji', label: 'Kanji'),
+      GameSideOption(value: 'kanji2', label: '2-Kanji'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'symbol', label: 'Arrows'),
+    ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
   <polygon points="16,3 26,9 28,28 4,28 6,9" fill="#efd296" stroke="#8a6431" stroke-width="1.6" stroke-linejoin="round"/>
@@ -237,6 +298,14 @@ const List<GameMeta> kAllGames = [
       GameSideOption(value: '13x13', label: '13×13'),
     ],
     defaultVariant: '9x9',
+    defaultPieceTheme: 'classic',
+    pieceThemes: [
+      GameSideOption(value: 'classic', label: 'Classic'),
+      GameSideOption(value: 'flat', label: 'Flat'),
+      GameSideOption(value: 'letter', label: 'Letters'),
+      GameSideOption(value: 'jade', label: 'Jade'),
+      GameSideOption(value: 'contrast', label: 'Contrast'),
+    ],
     svgIcon: '''
 <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
   <rect x="2" y="2" width="28" height="28" rx="3" fill="#d9b25f" stroke="#7d5c24" stroke-width="1.6"/>

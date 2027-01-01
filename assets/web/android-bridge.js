@@ -9,8 +9,23 @@
   const STORE_KEY = "vaibhav_games_data_v1";
   const UI_THEME_KEY = "vaibhav_games_ui_theme_v1";
   const BOARD_THEME_KEY = "vaibhav_games_board_theme_v1";
+  const SOUND_PACK_KEY = "vaibhav_games_sound_pack_v1";
+  const PIECE_THEMES_KEY = "vaibhav_games_piece_themes_v1";
   const LEGACY_TTT_KEY = "vaibhav_ttt_scores_v1";
-  const SYNCED_KEYS = new Set([STORE_KEY, UI_THEME_KEY, BOARD_THEME_KEY, LEGACY_TTT_KEY]);
+  const SYNCED_KEYS = new Set([
+    STORE_KEY,
+    UI_THEME_KEY,
+    BOARD_THEME_KEY,
+    SOUND_PACK_KEY,
+    PIECE_THEMES_KEY,
+    LEGACY_TTT_KEY,
+  ]);
+  const THEME_KEYS = new Set([
+    UI_THEME_KEY,
+    BOARD_THEME_KEY,
+    SOUND_PACK_KEY,
+    PIECE_THEMES_KEY,
+  ]);
   const GAME_IDS = new Set([
     "arimaa",
     "chess",
@@ -73,6 +88,14 @@
         window.localStorage.setItem(BOARD_THEME_KEY, seed.boardTheme);
         document.documentElement.dataset.boardTheme = seed.boardTheme;
       }
+      if (seed.soundPack && typeof seed.soundPack === "string") {
+        window.localStorage.setItem(SOUND_PACK_KEY, seed.soundPack);
+      }
+      if (seed.pieceThemes && typeof seed.pieceThemes === "object") {
+        window.localStorage.setItem(PIECE_THEMES_KEY, JSON.stringify(seed.pieceThemes));
+      } else if (seed.pieceThemesJson && typeof seed.pieceThemesJson === "string") {
+        window.localStorage.setItem(PIECE_THEMES_KEY, seed.pieceThemesJson);
+      }
       if (seed.compactChrome !== false) {
         document.documentElement.dataset.vaibhavChrome = "compact";
       } else {
@@ -108,6 +131,8 @@
             type: "theme_updated",
             uiTheme: window.localStorage.getItem(UI_THEME_KEY) || "dark",
             boardTheme: window.localStorage.getItem(BOARD_THEME_KEY) || "brown",
+            soundPack: window.localStorage.getItem(SOUND_PACK_KEY) || "standard",
+            pieceThemesJson: window.localStorage.getItem(PIECE_THEMES_KEY) || "{}",
           });
         } catch (_) {}
       }
@@ -125,7 +150,7 @@
       proto.setItem = function (key, value) {
         const res = origSet.call(this, key, value);
         if (this === window.localStorage && SYNCED_KEYS.has(String(key))) {
-          scheduleSync(key === UI_THEME_KEY || key === BOARD_THEME_KEY ? "theme" : "store");
+          scheduleSync(THEME_KEYS.has(String(key)) ? "theme" : "store");
         }
         return res;
       };
@@ -133,7 +158,7 @@
       proto.removeItem = function (key) {
         const res = origRemove.call(this, key);
         if (this === window.localStorage && SYNCED_KEYS.has(String(key))) {
-          scheduleSync(key === UI_THEME_KEY || key === BOARD_THEME_KEY ? "theme" : "store");
+          scheduleSync(THEME_KEYS.has(String(key)) ? "theme" : "store");
         }
         return res;
       };
@@ -327,6 +352,46 @@
           new StorageEvent("storage", { key: STORE_KEY })
         );
       } catch (_) {}
+    },
+    applySoundPack(packId) {
+      suppressSync = true;
+      try {
+        if (typeof packId !== "string" || !packId) return;
+        if (window.VaibhavSounds && typeof window.VaibhavSounds.setPack === "function") {
+          window.VaibhavSounds.setPack(packId);
+        } else {
+          window.localStorage.setItem(SOUND_PACK_KEY, packId);
+          document.dispatchEvent(
+            new CustomEvent("vaibhav:sound-pack-change", { detail: { pack: packId } })
+          );
+        }
+      } catch (_) {
+        // ignore
+      } finally {
+        suppressSync = false;
+      }
+    },
+    applyPieceThemes(pieceThemes) {
+      suppressSync = true;
+      try {
+        const map = typeof pieceThemes === "string" ? JSON.parse(pieceThemes) : pieceThemes;
+        if (!map || typeof map !== "object") return;
+        if (window.VaibhavPieces && typeof window.VaibhavPieces.setPieceTheme === "function") {
+          for (const [gameId, themeId] of Object.entries(map)) {
+            if (typeof themeId === "string" && themeId) {
+              if (window.VaibhavPieces.getPieceTheme(gameId) !== themeId) {
+                window.VaibhavPieces.setPieceTheme(gameId, themeId);
+              }
+            }
+          }
+        } else {
+          window.localStorage.setItem(PIECE_THEMES_KEY, JSON.stringify(map));
+        }
+      } catch (_) {
+        // ignore
+      } finally {
+        suppressSync = false;
+      }
     },
     setCompactChrome(compact) {
       document.documentElement.dataset.vaibhavChrome = compact ? "compact" : "full";

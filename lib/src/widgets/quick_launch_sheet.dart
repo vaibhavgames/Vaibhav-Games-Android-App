@@ -57,7 +57,10 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
     _variant = widget.game.variants.any((v) => v.value == savedVariant)
         ? savedVariant
         : widget.game.defaultVariant;
-    _pieceSet = prefs['pieceSet'] == 'kanji' ? 'kanji' : 'english';
+    final savedPieceSet = prefs['pieceSet']?.toString();
+    _pieceSet = widget.game.pieceThemes.any((t) => t.value == savedPieceSet)
+        ? savedPieceSet!
+        : widget.game.defaultPieceTheme;
   }
 
   @override
@@ -243,23 +246,17 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                 const SizedBox(height: 14),
                 _SectionLabel('Piece Style'),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: _ChoiceTile(
-                        label: 'English',
-                        selected: _pieceSet == 'english',
-                        onTap: () => setState(() => _pieceSet = 'english'),
+                    for (final theme in widget.game.pieceThemes)
+                      _ChoiceTile(
+                        label: theme.label,
+                        selected: _pieceSet == theme.value,
+                        onTap: () => setState(() => _pieceSet = theme.value),
+                        compact: true,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ChoiceTile(
-                        label: 'Kanji (漢字)',
-                        selected: _pieceSet == 'kanji',
-                        onTap: () => setState(() => _pieceSet = 'kanji'),
-                      ),
-                    ),
                   ],
                 ),
               ],

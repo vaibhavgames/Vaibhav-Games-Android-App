@@ -75,6 +75,41 @@ enum VaibhavBoardTheme {
     light: Color(0xFFCED5DC),
     dark: Color(0xFF6C7A89),
     lastMove: Color(0x61FACC15),
+  ),
+  wood(
+    id: 'wood',
+    label: 'Wood',
+    light: Color(0xFFD9B88A),
+    dark: Color(0xFF8C5A32),
+    lastMove: Color(0x75F2D156),
+  ),
+  maple(
+    id: 'maple',
+    label: 'Maple',
+    light: Color(0xFFF6E6C5),
+    dark: Color(0xFFD1A266),
+    lastMove: Color(0x6172B300),
+  ),
+  ocean(
+    id: 'ocean',
+    label: 'Ocean',
+    light: Color(0xFFC9E2E6),
+    dark: Color(0xFF3A7D8C),
+    lastMove: Color(0x70FAD643),
+  ),
+  newspaper(
+    id: 'newspaper',
+    label: 'Print',
+    light: Color(0xFFF4F4F2),
+    dark: Color(0xFFB4B4B0),
+    lastMove: Color(0x85FFE033),
+  ),
+  obsidian(
+    id: 'obsidian',
+    label: 'Obsidian',
+    light: Color(0xFF5C636C),
+    dark: Color(0xFF2F343B),
+    lastMove: Color(0x5C9BC700),
   );
 
   const VaibhavBoardTheme({
@@ -96,6 +131,25 @@ enum VaibhavBoardTheme {
       if (theme.id == id) return theme;
     }
     return VaibhavBoardTheme.brown;
+  }
+}
+
+/// Selectable offline Web Audio sound packs matching `vaibhavgames.github.io/sounds.js`.
+enum VaibhavSoundPack {
+  standard(id: 'standard', label: 'Standard'),
+  wood(id: 'wood', label: 'Wood'),
+  minimal(id: 'minimal', label: 'Minimal');
+
+  const VaibhavSoundPack({required this.id, required this.label});
+
+  final String id;
+  final String label;
+
+  static VaibhavSoundPack fromId(String? id) {
+    for (final pack in values) {
+      if (pack.id == id) return pack;
+    }
+    return VaibhavSoundPack.standard;
   }
 }
 

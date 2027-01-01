@@ -16,6 +16,8 @@ final localAssetServerProvider = Provider<LocalAssetServer>((ref) {
         'storeJson': store.rawJson,
         'uiTheme': settings.webUiThemeFor(brightness),
         'boardTheme': settings.boardTheme.id,
+        'soundPack': settings.soundPack.id,
+        'pieceThemes': settings.pieceThemes,
         'compactChrome': settings.compactWebChrome,
       };
     },

@@ -39,6 +39,11 @@ class ArcadeStoreNotifier extends Notifier<ArcadeStore> {
     final updatedJson = state.applyLaunchConfigJson(config);
     state = ArcadeStore.fromRawJson(updatedJson);
     await _prefs.setString(kStorageKey, updatedJson);
+    if (config.pieceSet != null && config.pieceSet!.isNotEmpty) {
+      await ref
+          .read(appSettingsProvider.notifier)
+          .setPieceTheme(config.gameId, config.pieceSet!);
+    }
   }
 
   Future<void> setSoundEnabled(bool enabled) async {

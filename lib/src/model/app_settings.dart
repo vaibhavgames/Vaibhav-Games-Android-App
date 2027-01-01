@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
 @immutable
@@ -6,6 +9,8 @@ class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.dark,
     this.boardTheme = VaibhavBoardTheme.brown,
+    this.soundPack = VaibhavSoundPack.standard,
+    this.pieceThemes = const {},
     this.soundEnabled = true,
     this.hapticsEnabled = true,
     this.keepScreenOn = true,
@@ -14,6 +19,8 @@ class AppSettings {
 
   final ThemeMode themeMode;
   final VaibhavBoardTheme boardTheme;
+  final VaibhavSoundPack soundPack;
+  final Map<String, String> pieceThemes;
   final bool soundEnabled;
   final bool hapticsEnabled;
   final bool keepScreenOn;
@@ -28,9 +35,24 @@ class AppSettings {
     };
   }
 
+  String pieceThemeFor(String gameId) {
+    final meta = findGameMeta(gameId);
+    final saved = pieceThemes[gameId];
+    if (meta != null &&
+        saved != null &&
+        meta.pieceThemes.any((t) => t.value == saved)) {
+      return saved;
+    }
+    return meta?.defaultPieceTheme ?? 'classic';
+  }
+
+  String get pieceThemesJson => jsonEncode(pieceThemes);
+
   AppSettings copyWith({
     ThemeMode? themeMode,
     VaibhavBoardTheme? boardTheme,
+    VaibhavSoundPack? soundPack,
+    Map<String, String>? pieceThemes,
     bool? soundEnabled,
     bool? hapticsEnabled,
     bool? keepScreenOn,
@@ -39,6 +61,8 @@ class AppSettings {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       boardTheme: boardTheme ?? this.boardTheme,
+      soundPack: soundPack ?? this.soundPack,
+      pieceThemes: pieceThemes ?? this.pieceThemes,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,

@@ -1,8 +1,12 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vaibhav_games/src/constants.dart';
 import 'package:vaibhav_games/src/model/app_settings.dart';
+import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>(
@@ -29,14 +33,42 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     final boardTheme = VaibhavBoardTheme.fromId(
       prefs.getString(kBoardThemeKey),
     );
+    final soundPack = VaibhavSoundPack.fromId(
+      prefs.getString(kSoundPackKey),
+    );
+    final pieceThemes = _parsePieceThemes(prefs.getString(kPieceThemesKey));
     return AppSettings(
       themeMode: themeMode,
       boardTheme: boardTheme,
+      soundPack: soundPack,
+      pieceThemes: pieceThemes,
       soundEnabled: prefs.getBool(kSoundEnabledKey) ?? true,
       hapticsEnabled: prefs.getBool(kHapticsEnabledKey) ?? true,
       keepScreenOn: prefs.getBool(kKeepScreenOnKey) ?? true,
       compactWebChrome: prefs.getBool(kCompactChromeKey) ?? true,
     );
+  }
+
+  Map<String, String> _parsePieceThemes(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final result = <String, String>{};
+      for (final entry in decoded.entries) {
+        final gameId = entry.key.toString();
+        final themeId = entry.value?.toString();
+        final meta = findGameMeta(gameId);
+        if (meta != null &&
+            themeId != null &&
+            meta.pieceThemes.any((t) => t.value == themeId)) {
+          result[gameId] = themeId;
+        }
+      }
+      return Map.unmodifiable(result);
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -47,9 +79,10 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       ThemeMode.dark => 'dark',
     };
     await _prefs.setString(kThemeModeKey, raw);
+    final effectiveBrightness = PlatformDispatcher.instance.platformBrightness;
     await _prefs.setString(
       kUiThemeKey,
-      mode == ThemeMode.light ? 'light' : 'dark',
+      state.webUiThemeFor(effectiveBrightness),
     );
   }
 
@@ -58,7 +91,28 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
     await _prefs.setString(kBoardThemeKey, theme.id);
   }
 
-  Future<void> syncThemeFromWeb(String? uiTheme, String? boardThemeId) async {
+  Future<void> setSoundPack(VaibhavSoundPack pack) async {
+    state = state.copyWith(soundPack: pack);
+    await _prefs.setString(kSoundPackKey, pack.id);
+  }
+
+  Future<void> setPieceTheme(String gameId, String themeId) async {
+    final meta = findGameMeta(gameId);
+    if (meta == null || !meta.pieceThemes.any((t) => t.value == themeId)) {
+      return;
+    }
+    final nextMap = Map<String, String>.from(state.pieceThemes)
+      ..[gameId] = themeId;
+    state = state.copyWith(pieceThemes: Map.unmodifiable(nextMap));
+    await _prefs.setString(kPieceThemesKey, jsonEncode(nextMap));
+  }
+
+  Future<void> syncThemeFromWeb(
+    String? uiTheme,
+    String? boardThemeId, {
+    String? soundPackId,
+    String? pieceThemesJson,
+  }) async {
     var next = state;
     if (uiTheme == 'dark' || uiTheme == 'light') {
       final mode = uiTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
@@ -70,6 +124,16 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       final theme = VaibhavBoardTheme.fromId(boardThemeId);
       next = next.copyWith(boardTheme: theme);
       await _prefs.setString(kBoardThemeKey, theme.id);
+    }
+    if (soundPackId != null && soundPackId.isNotEmpty) {
+      final pack = VaibhavSoundPack.fromId(soundPackId);
+      next = next.copyWith(soundPack: pack);
+      await _prefs.setString(kSoundPackKey, pack.id);
+    }
+    if (pieceThemesJson != null && pieceThemesJson.isNotEmpty) {
+      final parsed = _parsePieceThemes(pieceThemesJson);
+      next = next.copyWith(pieceThemes: parsed);
+      await _prefs.setString(kPieceThemesKey, jsonEncode(parsed));
     }
     state = next;
   }

@@ -56,16 +56,16 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            tooltip: settings.themeMode == ThemeMode.light
+            tooltip: Theme.of(context).brightness == Brightness.light
                 ? 'Switch to dark theme'
                 : 'Switch to light theme',
             icon: Icon(
-              settings.themeMode == ThemeMode.light
+              Theme.of(context).brightness == Brightness.light
                   ? Icons.dark_mode_outlined
                   : Icons.light_mode_outlined,
             ),
             onPressed: () {
-              final next = settings.themeMode == ThemeMode.light
+              final next = Theme.of(context).brightness == Brightness.light
                   ? ThemeMode.dark
                   : ThemeMode.light;
               ref.read(appSettingsProvider.notifier).setThemeMode(next);
@@ -306,7 +306,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '5 classic Lichess palettes synced across every board. All engines run 100% offline.',
+                          '10 board palettes, piece themes & sound packs synced across every game. All engines run 100% offline.',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: palette.textMuted,

@@ -99,9 +99,12 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
         query: config.toQueryString(),
       );
 
-      final palette = VaibhavPalette.dark;
-      final isLight = ref.read(appSettingsProvider).themeMode == ThemeMode.light;
-      final bg = isLight ? VaibhavColors.lightBg : palette.bg;
+      final settings = ref.read(appSettingsProvider);
+      final isLight = mounted
+          ? settings.webUiThemeFor(MediaQuery.platformBrightnessOf(context)) ==
+              'light'
+          : settings.themeMode == ThemeMode.light;
+      final bg = isLight ? VaibhavColors.lightBg : VaibhavColors.darkBg;
 
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -211,6 +214,8 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
         await ref.read(appSettingsProvider.notifier).syncThemeFromWeb(
               payload['uiTheme']?.toString(),
               payload['boardTheme']?.toString(),
+              soundPackId: payload['soundPack']?.toString(),
+              pieceThemesJson: payload['pieceThemesJson']?.toString(),
             );
       case 'copy_text':
         final text = payload['text']?.toString() ?? '';
@@ -283,6 +288,8 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
 if (window.__vaibhavAndroid) {
   window.__vaibhavAndroid.applyTheme(${jsonEncode(uiTheme)}, ${jsonEncode(next.boardTheme.id)});
   window.__vaibhavAndroid.applySound(${next.soundEnabled});
+  window.__vaibhavAndroid.applySoundPack(${jsonEncode(next.soundPack.id)});
+  window.__vaibhavAndroid.applyPieceThemes(${jsonEncode(next.pieceThemes)});
   window.__vaibhavAndroid.setCompactChrome(${next.compactWebChrome});
 }
 ''';
@@ -293,15 +300,19 @@ if (window.__vaibhavAndroid) {
   Future<void> _showQuickThemeSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) {
         return Consumer(
           builder: (context, ref, _) {
             final current = ref.watch(appSettingsProvider);
             final palette = context.palette;
+            final gameMeta = _game;
+            final activePieceTheme = current.pieceThemeFor(gameMeta.id);
+
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,6 +353,32 @@ if (window.__vaibhavAndroid) {
                     ),
                     const SizedBox(height: 14),
                     Text(
+                      'SOUND PACK',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<VaibhavSoundPack>(
+                      segments: [
+                        for (final pack in VaibhavSoundPack.values)
+                          ButtonSegment(
+                            value: pack,
+                            label: Text(pack.label),
+                          ),
+                      ],
+                      selected: {current.soundPack},
+                      onSelectionChanged: (val) {
+                        ref
+                            .read(appSettingsProvider.notifier)
+                            .setSoundPack(val.first);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
                       'BOARD THEME',
                       style: TextStyle(
                         fontSize: 11.5,
@@ -352,8 +389,8 @@ if (window.__vaibhavAndroid) {
                     ),
                     const SizedBox(height: 8),
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         for (final theme in VaibhavBoardTheme.values)
                           InkWell(
@@ -362,7 +399,7 @@ if (window.__vaibhavAndroid) {
                                 .setBoardTheme(theme),
                             borderRadius: BorderRadius.circular(6),
                             child: Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
@@ -377,14 +414,14 @@ if (window.__vaibhavAndroid) {
                                 children: [
                                   MiniBoardPreview(
                                     boardTheme: theme,
-                                    size: 46,
+                                    size: 42,
                                     showHighlight: false,
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 3),
                                   Text(
                                     theme.label,
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 11,
                                       fontWeight: current.boardTheme == theme
                                           ? FontWeight.w700
                                           : FontWeight.w500,
@@ -397,6 +434,33 @@ if (window.__vaibhavAndroid) {
                           ),
                       ],
                     ),
+                    if (gameMeta.pieceThemes.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        '${gameMeta.name.toUpperCase()} PIECE THEME',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final option in gameMeta.pieceThemes)
+                            ChoiceChip(
+                              label: Text(option.label),
+                              selected: activePieceTheme == option.value,
+                              onSelected: (_) => ref
+                                  .read(appSettingsProvider.notifier)
+                                  .setPieceTheme(gameMeta.id, option.value),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -559,8 +623,11 @@ if (window.__vaibhavAndroid) {
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
-                        onPressed: () =>
-                            _initServerAndWebView(widget.initialConfig),
+                        onPressed: () => _initServerAndWebView(
+                          _currentGameId == widget.initialConfig.gameId
+                              ? widget.initialConfig
+                              : GameLaunchConfig(gameId: _currentGameId),
+                        ),
                         icon: const Icon(Icons.refresh_rounded),
                         label: const Text('Retry'),
                       ),

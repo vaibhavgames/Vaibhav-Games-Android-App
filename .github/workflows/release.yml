@@ -92,11 +92,11 @@ jobs:
           - **Chess** — Stockfish 19 (WASM)
           - **Arimaa** — \`bot_sharp\` (WASM)
           - **Draughts** — Scan 3.1 (WASM)
-          - **Tic-Tac-Toe** — Minimax (JS)
-          - **Othello** — Alpha-Beta + Endgame Solver
-          - **Connect Four** — BigInt Bitboard Solver
-          - **Shogi** — Alpha-Beta AI (JS)
-          - **Go** — MCTS AI (JS)
+          - **Tic-Tac-Toe** — Minimax (Dart)
+          - **Othello** — Alpha-Beta + Endgame Solver (Dart)
+          - **Connect Four** — Alpha-Beta Solver (Dart)
+          - **Shogi** — Alpha-Beta AI (Dart)
+          - **Go** — MCTS AI (Dart)
 
           ### Download & Install
           Download \`${ASSET}\` below and install it on your Android device (enable *Install unknown apps* if prompted).

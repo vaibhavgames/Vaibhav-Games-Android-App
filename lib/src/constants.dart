@@ -2,7 +2,7 @@
 library;
 
 const kAppName = 'Vaibhav Games';
-const kAppVersion = '1.2.1';
+const kAppVersion = '2.0.0';
 const kAppTagline = 'Offline Chess & Strategy Games';
 
 const kStorageKey = 'vaibhav_games_data_v1';

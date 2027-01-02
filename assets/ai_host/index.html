@@ -1,0 +1,214 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>AI Host</title></head>
+<body>
+<script>
+"use strict";
+(function () {
+  function post(msg) {
+    try {
+      if (window.VaibhavAi && typeof window.VaibhavAi.postMessage === "function") {
+        window.VaibhavAi.postMessage(JSON.stringify(msg));
+      }
+    } catch (_) {}
+  }
+
+  // ---- Stockfish 19 (Chess) ----
+  const SF_LEVELS = {
+    1: { limitStrength: false, skill: 0, elo: 1320, depth: 2, movetime: 60 },
+    2: { limitStrength: false, skill: 3, elo: 1320, depth: 4, movetime: 100 },
+    3: { limitStrength: false, skill: 7, elo: 1320, depth: 6, movetime: 150 },
+    4: { limitStrength: true, skill: 10, elo: 1550, depth: 8, movetime: 250 },
+    5: { limitStrength: true, skill: 13, elo: 1850, depth: 10, movetime: 400 },
+    6: { limitStrength: true, skill: 16, elo: 2200, depth: 12, movetime: 650 },
+    7: { limitStrength: true, skill: 18, elo: 2600, depth: 15, movetime: 950 },
+    8: { limitStrength: false, skill: 20, elo: 3190, depth: 0, movetime: 1400 },
+  };
+  let sfWorker = null;
+  let sfReady = false;
+  let sfWaiters = [];
+  let sfReadyWaiters = [];
+  let sfCurrentGo = null;
+
+  function ensureStockfish() {
+    if (sfReady && sfWorker) return Promise.resolve(sfWorker);
+    return new Promise((resolve, reject) => {
+      sfWaiters.push({ resolve, reject });
+      if (sfWorker) return;
+      try {
+        sfWorker = new Worker("/chess/engines/stockfish-19-lite-single.js");
+      } catch (e) {
+        const ws = sfWaiters.splice(0);
+        ws.forEach((w) => w.reject(e));
+        return;
+      }
+      sfWorker.onmessage = (ev) => {
+        const line = typeof ev.data === "string" ? ev.data.trim() : "";
+        if (!line) return;
+        if (line === "uciok") {
+          sfWorker.postMessage("isready");
+        } else if (line === "readyok") {
+          if (!sfReady) {
+            sfReady = true;
+            sfWaiters.splice(0).forEach((w) => w.resolve(sfWorker));
+          }
+          sfReadyWaiters.splice(0).forEach((fn) => fn());
+        } else if (line.startsWith("bestmove ")) {
+          const move = line.split(/\s+/)[1];
+          if (sfCurrentGo) {
+            const cur = sfCurrentGo;
+            sfCurrentGo = null;
+            cur.resolve(move && move !== "(none)" ? move : null);
+          }
+        }
+      };
+      sfWorker.onerror = (e) => {
+        sfWorker = null;
+        sfReady = false;
+        if (sfCurrentGo) {
+          const cur = sfCurrentGo;
+          sfCurrentGo = null;
+          cur.reject(e);
+        }
+        sfReadyWaiters.splice(0).forEach((fn) => fn());
+        sfWaiters.splice(0).forEach((w) => w.reject(e));
+      };
+      sfWorker.postMessage("uci");
+    });
+  }
+
+  function sfWaitReady(worker, timeoutMs) {
+    return new Promise((resolve) => {
+      let done = false;
+      const fin = () => { if (!done) { done = true; clearTimeout(t); resolve(); } };
+      const t = setTimeout(fin, timeoutMs || 4000);
+      sfReadyWaiters.push(fin);
+      try { worker.postMessage("isready"); } catch (_) { fin(); }
+    });
+  }
+
+  async function chessBestMove(fen, level) {
+    const worker = await ensureStockfish();
+    if (sfCurrentGo) {
+      const old = sfCurrentGo;
+      sfCurrentGo = null;
+      try { worker.postMessage("stop"); } catch (_) {}
+      old.resolve(null);
+      await sfWaitReady(worker, 2000);
+    }
+    const cfg = SF_LEVELS[Math.max(1, Math.min(8, level | 0))] || SF_LEVELS[4];
+    worker.postMessage("setoption name UCI_LimitStrength value " + (cfg.limitStrength ? "true" : "false"));
+    worker.postMessage("setoption name Skill Level value " + cfg.skill);
+    if (cfg.limitStrength) {
+      worker.postMessage("setoption name UCI_Elo value " + cfg.elo);
+    }
+    await sfWaitReady(worker, 2000);
+    worker.postMessage("position fen " + fen);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (sfCurrentGo && sfCurrentGo.timer === timer) {
+          try { worker.postMessage("stop"); } catch (_) {}
+        }
+      }, cfg.movetime + 3500);
+      sfCurrentGo = {
+        timer,
+        resolve: (m) => { clearTimeout(timer); resolve(m); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      };
+      if (cfg.depth > 0) {
+        worker.postMessage("go depth " + cfg.depth + " movetime " + cfg.movetime);
+      } else {
+        worker.postMessage("go movetime " + cfg.movetime);
+      }
+    });
+  }
+
+  // ---- Generic Worker Bridge (Arimaa bot_sharp & Draughts Scan 3.1) ----
+  function makeWorkerClient(scriptPath) {
+    let worker = null;
+    let seq = 0;
+    const pending = new Map();
+    function ensure() {
+      if (worker) return worker;
+      worker = new Worker(scriptPath);
+      worker.onmessage = (ev) => {
+        const m = ev.data;
+        if (!m || m.type === "status" || !m.id) return;
+        const p = pending.get(m.id);
+        if (!p) return;
+        pending.delete(m.id);
+        if (m.type === "error") p.reject(new Error(m.message || "Worker error"));
+        else p.resolve(m);
+      };
+      worker.onerror = (err) => {
+        worker = null;
+        pending.forEach((p) => p.reject(err));
+        pending.clear();
+      };
+      return worker;
+    }
+    return function call(payload) {
+      const w = ensure();
+      return new Promise((resolve, reject) => {
+        const id = ++seq;
+        pending.set(id, { resolve, reject });
+        w.postMessage(Object.assign({ id }, payload));
+      });
+    };
+  }
+
+  const callArimaa = makeWorkerClient("/arimaa/ai-worker.js");
+  const callDraughts = makeWorkerClient("/draughts/ai-worker.js");
+
+  window.__vaibhavAi = {
+    async call(id, engine, cmd, payload) {
+      try {
+        let result = null;
+        if (engine === "chess" && cmd === "bestmove") {
+          result = await chessBestMove(payload.fen, payload.level);
+        } else if (engine === "arimaa" && cmd === "setup") {
+          const r = await callArimaa({
+            type: "setup",
+            boardStr: payload.boardStr,
+            pla: payload.pla,
+            mode: payload.mode,
+            seed: payload.seed,
+          });
+          result = r ? r.placements : null;
+        } else if (engine === "arimaa" && cmd === "search") {
+          const r = await callArimaa({
+            type: "search",
+            boardStr: payload.boardStr,
+            pla: payload.pla,
+            turnNumber: payload.turnNumber,
+            maxDepth: payload.maxDepth,
+            maxTime: payload.maxTime,
+            randDelta: payload.randDelta,
+            seed: payload.seed,
+          });
+          result = r ? r.moveStr : null;
+        } else if (engine === "draughts" && cmd === "search") {
+          const r = await callDraughts({
+            type: "search_scan",
+            hubPos: payload.hubPos,
+            depth: payload.depth,
+            time: payload.time,
+          });
+          result = r ? r.hubMove : null;
+        } else if (engine === "warmup") {
+          if (cmd === "chess") await ensureStockfish();
+          else if (cmd === "arimaa") await callArimaa({ type: "warmup" });
+          result = true;
+        }
+        post({ id, ok: true, result });
+      } catch (err) {
+        post({ id, ok: false, error: String(err && err.message || err) });
+      }
+    },
+  };
+
+  post({ ready: true });
+})();
+</script>
+</body>
+</html>

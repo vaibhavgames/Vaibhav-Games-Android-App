@@ -416,7 +416,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: Icon(Icons.info_outline_rounded),
                 title: Text(kAppName),
                 subtitle: Text(
-                  'Version $kAppVersion • Offline-first board games inspired by lichess-org/mobile',
+                  'Version $kAppVersion • Native Flutter board games inspired by lichess-org/mobile',
                 ),
               ),
               ListTile(

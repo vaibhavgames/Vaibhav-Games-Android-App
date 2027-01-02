@@ -65,6 +65,74 @@ class ArcadeStoreNotifier extends Notifier<ArcadeStore> {
     await _prefs.setString(kStorageKey, updatedJson);
   }
 
+  Future<void> saveActiveGame(
+    String gameId,
+    Map<String, dynamic>? activeState,
+  ) async {
+    final updatedJson = state.saveActiveGameJson(gameId, activeState);
+    state = ArcadeStore.fromRawJson(updatedJson);
+    await _prefs.setString(kStorageKey, updatedJson);
+  }
+
+  Future<void> saveGamePreferences(
+    String gameId,
+    Map<String, dynamic> prefsPatch,
+  ) async {
+    final updatedJson = state.saveGamePreferencesJson(gameId, prefsPatch);
+    state = ArcadeStore.fromRawJson(updatedJson);
+    await _prefs.setString(kStorageKey, updatedJson);
+  }
+
+  Future<void> setScoreboard(
+    String gameId, {
+    required int x,
+    required int o,
+    required int draw,
+  }) async {
+    final updatedJson = state.setScoreboardJson(gameId, x: x, o: o, draw: draw);
+    state = ArcadeStore.fromRawJson(updatedJson);
+    await _prefs.setString(kStorageKey, updatedJson);
+  }
+
+  Future<Map<String, dynamic>?> recordCompletedGame(
+    String gameId, {
+    required String mode,
+    String? difficulty,
+    String? variant,
+    String? humanSide,
+    String? winnerSide,
+    required String outcomeForUser,
+    required String endReason,
+    required String resultLabel,
+    required int moveCount,
+    required List<String> moves,
+    Object? initialBoard,
+    Object? finalBoard,
+    required int startedAt,
+    int? endedAt,
+  }) async {
+    final res = state.recordCompletedGameJson(
+      gameId,
+      mode: mode,
+      difficulty: difficulty,
+      variant: variant,
+      humanSide: humanSide,
+      winnerSide: winnerSide,
+      outcomeForUser: outcomeForUser,
+      endReason: endReason,
+      resultLabel: resultLabel,
+      moveCount: moveCount,
+      moves: moves,
+      initialBoard: initialBoard,
+      finalBoard: finalBoard,
+      startedAt: startedAt,
+      endedAt: endedAt,
+    );
+    state = ArcadeStore.fromRawJson(res.storeJson);
+    await _prefs.setString(kStorageKey, res.storeJson);
+    return res.ratingChange;
+  }
+
   Future<({bool ok, int totalGames, String? error})> importBackup(
     String rawText,
   ) async {

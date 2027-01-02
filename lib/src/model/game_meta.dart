@@ -155,7 +155,7 @@ const List<GameMeta> kAllGames = [
     description:
         'Fast 3×3 classic with Minimax AI (Levels 1–8), persistent X/O scoreboard, and replay.',
     engineName: 'Minimax',
-    engineBadge: 'JS',
+    engineBadge: 'Dart',
     tags: ['3×3', 'Scoreboard', '2 Players'],
     hasClock: false,
     colorPrefKey: 'humanSymbol',
@@ -185,7 +185,7 @@ const List<GameMeta> kAllGames = [
     description:
         'Classic 8×8 Reversi with Alpha-Beta AI (Levels 1–8), exact endgame solver, clocks, and replay.',
     engineName: 'Alpha-Beta + Solver',
-    engineBadge: 'JS',
+    engineBadge: 'Dart',
     tags: ['8×8', 'Endgame Solver', 'Clocks'],
     hasClock: true,
     colorPrefKey: 'humanColor',
@@ -218,7 +218,7 @@ const List<GameMeta> kAllGames = [
     description:
         '7×6 gravity strategy powered by a BigInt bitboard solver (Levels 1–8), clocks, and replay.',
     engineName: 'Bitboard Solver',
-    engineBadge: 'JS',
+    engineBadge: 'Dart',
     tags: ['Bitboard Solver', '7×6', 'Clocks'],
     hasClock: true,
     colorPrefKey: 'humanColor',
@@ -253,7 +253,7 @@ const List<GameMeta> kAllGames = [
     description:
         '9×9 Japanese Chess with piece drops, promotions, nifu & uchifuzume rules, SFEN/USI export, and 8-level AI.',
     engineName: 'Alpha-Beta AI',
-    engineBadge: 'JS',
+    engineBadge: 'Dart',
     tags: ['Piece Drops', 'SFEN / USI', 'Clocks'],
     hasClock: true,
     colorPrefKey: 'humanColor',
@@ -284,7 +284,7 @@ const List<GameMeta> kAllGames = [
     description:
         '9×9 & 13×13 Go (Baduk / Weiqi) with ko rule, area scoring, dead-group toggle, SGF export, and MCTS AI.',
     engineName: 'MCTS AI',
-    engineBadge: 'JS',
+    engineBadge: 'Dart',
     tags: ['9×9 / 13×13', 'SGF', 'MCTS AI'],
     hasClock: true,
     colorPrefKey: 'humanColor',

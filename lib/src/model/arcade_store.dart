@@ -573,6 +573,370 @@ class ArcadeStore {
     }
   }
 
+  /// Finds a raw history entry JSON map (including `moves`, `initialBoard`, etc.)
+  /// for native replay viewing.
+  Map<String, dynamic>? findHistoryEntryRaw(String gameId, String entryId) {
+    final map = _decodeMutableRoot();
+    final hist = map['history'];
+    if (hist is Map<String, dynamic>) {
+      final list = hist[gameId];
+      if (list is List) {
+        for (final item in list) {
+          if (item is Map<String, dynamic> && item['id']?.toString() == entryId) {
+            return Map<String, dynamic>.from(item);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Returns raw active game snapshot map for native game resume.
+  Map<String, dynamic>? activeGameRaw(String gameId) {
+    final map = _decodeMutableRoot();
+    final active = map['activeGames'];
+    if (active is Map<String, dynamic> && active[gameId] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(active[gameId] as Map<String, dynamic>);
+    }
+    return null;
+  }
+
+  /// Returns the Tic-Tac-Toe (or generic) persistent scoreboard map.
+  ({int x, int o, int draw}) scoreboardFor(String gameId) {
+    final map = _decodeMutableRoot();
+    final st = map['stats'];
+    if (st is Map<String, dynamic> && st[gameId] is Map<String, dynamic>) {
+      final sb = (st[gameId] as Map<String, dynamic>)['scoreboard'];
+      if (sb is Map<String, dynamic>) {
+        return (
+          x: (sb['X'] as num?)?.toInt() ?? 0,
+          o: (sb['O'] as num?)?.toInt() ?? 0,
+          draw: (sb['draw'] as num?)?.toInt() ?? 0,
+        );
+      }
+    }
+    return (x: 0, o: 0, draw: 0);
+  }
+
+  String saveActiveGameJson(String gameId, Map<String, dynamic>? activeState) {
+    final map = _decodeMutableRoot();
+    final active = map['activeGames'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(map['activeGames'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    active[gameId] = activeState;
+    map['activeGames'] = active;
+    return jsonEncode(map);
+  }
+
+  String saveGamePreferencesJson(String gameId, Map<String, dynamic> prefsPatch) {
+    final map = _decodeMutableRoot();
+    final prefs = map['preferences'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(map['preferences'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    final current = prefs[gameId] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(prefs[gameId] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    current.addAll(prefsPatch);
+    prefs[gameId] = current;
+    map['preferences'] = prefs;
+    return jsonEncode(map);
+  }
+
+  String setScoreboardJson(String gameId, {required int x, required int o, required int draw}) {
+    final map = _decodeMutableRoot();
+    final st = map['stats'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(map['stats'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    final gs = st[gameId] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(st[gameId] as Map<String, dynamic>)
+        : _emptyGameStatsMap(gameId);
+    gs['scoreboard'] = {'X': x < 0 ? 0 : x, 'O': o < 0 ? 0 : o, 'draw': draw < 0 ? 0 : draw};
+    st[gameId] = gs;
+    map['stats'] = st;
+    return jsonEncode(map);
+  }
+
+  /// Records a completed game using the exact `storage.js` / Glicko-2 schema.
+  ({String storeJson, Map<String, dynamic>? ratingChange, Map<String, dynamic> entry})
+      recordCompletedGameJson(
+    String gameId, {
+    required String mode,
+    String? difficulty,
+    String? variant,
+    String? humanSide,
+    String? winnerSide,
+    required String outcomeForUser,
+    required String endReason,
+    required String resultLabel,
+    required int moveCount,
+    required List<String> moves,
+    Object? initialBoard,
+    Object? finalBoard,
+    required int startedAt,
+    int? endedAt,
+  }) {
+    final map = _decodeMutableRoot();
+    final st = map['stats'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(map['stats'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    final gs = st[gameId] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(st[gameId] as Map<String, dynamic>)
+        : _emptyGameStatsMap(gameId);
+
+    final now = endedAt ?? DateTime.now().millisecondsSinceEpoch;
+    final durationMs = (now - startedAt) < 0 ? 0 : (now - startedAt);
+    final normMode = mode == 'pvp' ? 'pvp' : 'ai';
+    final normDiff = normMode == 'ai'
+        ? (kDifficultyLevels.contains(difficulty) ? difficulty! : '4')
+        : null;
+
+    gs['gamesPlayed'] = ((gs['gamesPlayed'] as num?)?.toInt() ?? 0) + 1;
+    gs['totalMoves'] = ((gs['totalMoves'] as num?)?.toInt() ?? 0) + moveCount;
+    gs['totalDurationMs'] =
+        ((gs['totalDurationMs'] as num?)?.toInt() ?? 0) + durationMs;
+    gs['lastPlayedAt'] = now;
+    if (endReason == 'resignation') {
+      gs['resignations'] = ((gs['resignations'] as num?)?.toInt() ?? 0) + 1;
+    }
+
+    final byMode = gs['byMode'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(gs['byMode'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    final aiBucket = byMode['ai'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(byMode['ai'] as Map<String, dynamic>)
+        : {'played': 0, 'wins': 0, 'losses': 0, 'draws': 0};
+    final pvpBucket = byMode['pvp'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(byMode['pvp'] as Map<String, dynamic>)
+        : {'played': 0, 'p1Wins': 0, 'p2Wins': 0, 'draws': 0};
+
+    final byDifficulty = gs['byDifficulty'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(gs['byDifficulty'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+
+    Map<String, dynamic>? ratingChange;
+    if (normMode == 'ai' && normDiff != null) {
+      aiBucket['played'] = ((aiBucket['played'] as num?)?.toInt() ?? 0) + 1;
+      final dBucket = byDifficulty[normDiff] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(
+              byDifficulty[normDiff] as Map<String, dynamic>,
+            )
+          : {'played': 0, 'wins': 0, 'losses': 0, 'draws': 0};
+      dBucket['played'] = ((dBucket['played'] as num?)?.toInt() ?? 0) + 1;
+
+      var curStreak = (gs['currentStreak'] as num?)?.toInt() ?? 0;
+      var bestStreak = (gs['bestStreak'] as num?)?.toInt() ?? 0;
+      double playerScore;
+      if (outcomeForUser == 'win') {
+        gs['wins'] = ((gs['wins'] as num?)?.toInt() ?? 0) + 1;
+        aiBucket['wins'] = ((aiBucket['wins'] as num?)?.toInt() ?? 0) + 1;
+        dBucket['wins'] = ((dBucket['wins'] as num?)?.toInt() ?? 0) + 1;
+        curStreak += 1;
+        if (curStreak > bestStreak) bestStreak = curStreak;
+        playerScore = 1.0;
+      } else if (outcomeForUser == 'loss') {
+        gs['losses'] = ((gs['losses'] as num?)?.toInt() ?? 0) + 1;
+        aiBucket['losses'] = ((aiBucket['losses'] as num?)?.toInt() ?? 0) + 1;
+        dBucket['losses'] = ((dBucket['losses'] as num?)?.toInt() ?? 0) + 1;
+        curStreak = 0;
+        playerScore = 0.0;
+      } else {
+        gs['draws'] = ((gs['draws'] as num?)?.toInt() ?? 0) + 1;
+        aiBucket['draws'] = ((aiBucket['draws'] as num?)?.toInt() ?? 0) + 1;
+        dBucket['draws'] = ((dBucket['draws'] as num?)?.toInt() ?? 0) + 1;
+        playerScore = 0.5;
+      }
+      gs['currentStreak'] = curStreak;
+      gs['bestStreak'] = bestStreak;
+      byDifficulty[normDiff] = dBucket;
+
+      final playerRating = gs['rating'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(gs['rating'] as Map<String, dynamic>)
+          : {
+              'rating': kDefaultRating,
+              'rd': kDefaultRd,
+              'vol': kDefaultVolatility,
+              'games': 0,
+              'peakRating': kDefaultRating,
+            };
+      final engineRatings = gs['engineRatings'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(
+              gs['engineRatings'] as Map<String, dynamic>,
+            )
+          : <String, dynamic>{};
+      final engineRating = engineRatings[normDiff] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(
+              engineRatings[normDiff] as Map<String, dynamic>,
+            )
+          : {
+              'rating':
+                  Glicko2Helper.initialEngineRating(gameId, normDiff).toDouble(),
+              'rd': kDefaultEngineRd,
+              'vol': kDefaultVolatility,
+              'games': 0,
+            };
+
+      final updated = Glicko2Helper.updatePair(
+        playerRating: playerRating,
+        engineRating: engineRating,
+        playerScore: playerScore,
+        timestamp: now,
+      );
+      gs['rating'] = updated.player;
+      engineRatings[normDiff] = updated.engine;
+      gs['engineRatings'] = engineRatings;
+      ratingChange = updated.ratingChange;
+
+      final rHist = gs['ratingHistory'] is List
+          ? List<dynamic>.from(gs['ratingHistory'] as List)
+          : <dynamic>[];
+      rHist.add({
+        'ts': now,
+        'rating': ratingChange['playerAfter'],
+        'rd': ratingChange['playerRdAfter'],
+        'delta': ratingChange['playerDelta'],
+        'diff': normDiff,
+        'outcome': outcomeForUser,
+      });
+      if (rHist.length > kMaxRatingHistory) {
+        gs['ratingHistory'] = rHist.sublist(rHist.length - kMaxRatingHistory);
+      } else {
+        gs['ratingHistory'] = rHist;
+      }
+    } else {
+      pvpBucket['played'] = ((pvpBucket['played'] as num?)?.toInt() ?? 0) + 1;
+      if (outcomeForUser == 'p1_win') {
+        pvpBucket['p1Wins'] = ((pvpBucket['p1Wins'] as num?)?.toInt() ?? 0) + 1;
+      } else if (outcomeForUser == 'p2_win') {
+        pvpBucket['p2Wins'] = ((pvpBucket['p2Wins'] as num?)?.toInt() ?? 0) + 1;
+      } else {
+        pvpBucket['draws'] = ((pvpBucket['draws'] as num?)?.toInt() ?? 0) + 1;
+      }
+    }
+    byMode['ai'] = aiBucket;
+    byMode['pvp'] = pvpBucket;
+    gs['byMode'] = byMode;
+    gs['byDifficulty'] = byDifficulty;
+
+    if (variant != null && variant.isNotEmpty) {
+      final byVariant = gs['byVariant'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(gs['byVariant'] as Map<String, dynamic>)
+          : <String, dynamic>{};
+      final vb = byVariant[variant] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(
+              byVariant[variant] as Map<String, dynamic>,
+            )
+          : {
+              'played': 0,
+              'aiPlayed': 0,
+              'wins': 0,
+              'losses': 0,
+              'draws': 0,
+              'pvpPlayed': 0,
+              'p1Wins': 0,
+              'p2Wins': 0,
+              'pvpDraws': 0,
+            };
+      vb['played'] = ((vb['played'] as num?)?.toInt() ?? 0) + 1;
+      if (normMode == 'ai') {
+        vb['aiPlayed'] = ((vb['aiPlayed'] as num?)?.toInt() ?? 0) + 1;
+        if (outcomeForUser == 'win') {
+          vb['wins'] = ((vb['wins'] as num?)?.toInt() ?? 0) + 1;
+        } else if (outcomeForUser == 'loss') {
+          vb['losses'] = ((vb['losses'] as num?)?.toInt() ?? 0) + 1;
+        } else {
+          vb['draws'] = ((vb['draws'] as num?)?.toInt() ?? 0) + 1;
+        }
+      } else {
+        vb['pvpPlayed'] = ((vb['pvpPlayed'] as num?)?.toInt() ?? 0) + 1;
+        if (outcomeForUser == 'p1_win') {
+          vb['p1Wins'] = ((vb['p1Wins'] as num?)?.toInt() ?? 0) + 1;
+        } else if (outcomeForUser == 'p2_win') {
+          vb['p2Wins'] = ((vb['p2Wins'] as num?)?.toInt() ?? 0) + 1;
+        } else {
+          vb['pvpDraws'] = ((vb['pvpDraws'] as num?)?.toInt() ?? 0) + 1;
+        }
+      }
+      byVariant[variant] = vb;
+      gs['byVariant'] = byVariant;
+    }
+
+    st[gameId] = gs;
+    map['stats'] = st;
+
+    final entry = <String, dynamic>{
+      'id': '${now.toRadixString(36)}-${(moveCount * 31 + durationMs).toRadixString(36)}',
+      'game': gameId,
+      'variant': variant,
+      'mode': normMode,
+      'difficulty': normDiff,
+      'humanSide': humanSide,
+      'winnerSide': winnerSide,
+      'outcomeForUser': outcomeForUser,
+      'endReason': endReason,
+      'resultLabel': resultLabel,
+      'moveCount': moveCount,
+      'moves': moves.length > 1000 ? moves.sublist(0, 1000) : moves,
+      'initialBoard': initialBoard,
+      'finalBoard': finalBoard,
+      'startedAt': startedAt,
+      'endedAt': now,
+      'durationMs': durationMs,
+      'ratingChange': ratingChange,
+    };
+
+    final hist = map['history'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(map['history'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    final list = hist[gameId] is List
+        ? List<dynamic>.from(hist[gameId] as List)
+        : <dynamic>[];
+    list.insert(0, entry);
+    hist[gameId] = list.length > kMaxHistoryPerGame
+        ? list.sublist(0, kMaxHistoryPerGame)
+        : list;
+    map['history'] = hist;
+
+    return (storeJson: jsonEncode(map), ratingChange: ratingChange, entry: entry);
+  }
+
+  static Map<String, dynamic> _emptyGameStatsMap(String gameId) {
+    final engineRatings = <String, dynamic>{};
+    for (final diff in kDifficultyLevels) {
+      engineRatings[diff] = {
+        'rating': Glicko2Helper.initialEngineRating(gameId, diff).toDouble(),
+        'rd': kDefaultEngineRd,
+        'vol': kDefaultVolatility,
+        'games': 0,
+        'lastDelta': null,
+        'updatedAt': null,
+      };
+    }
+    return {
+      'gamesPlayed': 0,
+      'wins': 0,
+      'losses': 0,
+      'draws': 0,
+      'resignations': 0,
+      'totalMoves': 0,
+      'totalDurationMs': 0,
+      'currentStreak': 0,
+      'bestStreak': 0,
+      'lastPlayedAt': null,
+      'rating': {
+        'rating': kDefaultRating,
+        'rd': kDefaultRd,
+        'vol': kDefaultVolatility,
+        'games': 0,
+        'peakRating': kDefaultRating,
+        'lastDelta': null,
+        'updatedAt': null,
+      },
+      'engineRatings': engineRatings,
+      'ratingHistory': <dynamic>[],
+      if (gameId == 'tic-tac-toe') 'scoreboard': {'X': 0, 'O': 0, 'draw': 0},
+    };
+  }
+
   Map<String, dynamic> _decodeMutableRoot() {
     if (rawJson.trim().isNotEmpty) {
       try {

@@ -579,38 +579,85 @@ class _GoBoardPainter extends CustomPainter {
       final isBlack = s == 'b';
       final isDead = state.deadPoints.contains(i);
 
-      final paint = Paint()
-        ..color = isBlack
-            ? (pieceTheme == 'jade'
-                ? const Color(0xFF1A4331)
-                : const Color(0xFF171717))
-            : (pieceTheme == 'jade'
-                ? const Color(0xFFE7F2EA)
-                : const Color(0xFFF6F4EE));
-      if (isDead) paint.color = paint.color.withValues(alpha: 0.42);
+      final alpha = isDead ? 0.42 : 1.0;
       if (pieceTheme != 'flat') {
         canvas.drawCircle(
-          center + const Offset(1.1, 1.4),
+          center + const Offset(1.1, 1.5),
           r,
-          Paint()..color = Colors.black.withValues(alpha: 0.25),
+          Paint()..color = Colors.black.withValues(alpha: 0.28 * alpha),
         );
       }
-      canvas.drawCircle(center, r, paint);
+
+      final baseFill = switch (pieceTheme) {
+        'jade' => isBlack ? const Color(0xFF144530) : const Color(0xFFDDEFE3),
+        'contrast' => isBlack ? const Color(0xFF0A0F1F) : const Color(0xFFFFFBEB),
+        'flat' => isBlack ? const Color(0xFF222428) : const Color(0xFFF3F2EE),
+        _ => isBlack ? const Color(0xFF171717) : const Color(0xFFF6F4EE),
+      };
+
+      final stonePaint = Paint();
+      if (pieceTheme == 'classic' || pieceTheme == 'jade') {
+        final highlight = isBlack
+            ? (pieceTheme == 'jade'
+                ? const Color(0xFF2E7D5B)
+                : const Color(0xFF555555))
+            : Colors.white;
+        stonePaint.shader = RadialGradient(
+          center: const Alignment(-0.32, -0.34),
+          radius: 0.85,
+          colors: [
+            highlight.withValues(alpha: alpha),
+            baseFill.withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: r));
+      } else {
+        stonePaint.color = baseFill.withValues(alpha: alpha);
+      }
+      canvas.drawCircle(center, r, stonePaint);
+
+      final rimColor = switch (pieceTheme) {
+        'contrast' =>
+          isBlack ? const Color(0xFF38BDF8) : const Color(0xFFB45309),
+        'jade' => isBlack ? const Color(0xFF0B291C) : const Color(0xFF6B9E7B),
+        _ => isBlack ? Colors.black : const Color(0xFF8C8880),
+      };
       canvas.drawCircle(
         center,
         r,
         Paint()
-          ..color = isBlack ? Colors.black : const Color(0xFF8C8880)
+          ..color = rimColor.withValues(alpha: alpha)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = pieceTheme == 'contrast' ? 1.8 : 0.8,
+          ..strokeWidth = pieceTheme == 'contrast' ? 2.2 : 0.9,
       );
 
+      if (pieceTheme == 'letter') {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: isBlack ? 'B' : 'W',
+            style: TextStyle(
+              fontSize: r * 1.15,
+              fontWeight: FontWeight.w900,
+              color: (isBlack ? Colors.white : Colors.black)
+                  .withValues(alpha: alpha),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          center - Offset(tp.width / 2, tp.height / 2),
+        );
+      }
+
       if (lastIdx == i) {
+        final markerColor = pieceTheme == 'contrast'
+            ? (isBlack ? const Color(0xFF38BDF8) : const Color(0xFFB45309))
+            : (isBlack ? Colors.white : Colors.black);
         canvas.drawCircle(
           center,
-          r * 0.34,
+          pieceTheme == 'letter' ? r * 0.78 : r * 0.34,
           Paint()
-            ..color = isBlack ? Colors.white : Colors.black
+            ..color = markerColor
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.0,
         );

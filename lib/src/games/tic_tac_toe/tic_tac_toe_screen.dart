@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/games/tic_tac_toe/tic_tac_toe_engine.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
@@ -401,6 +402,9 @@ class _TttPiece extends StatelessWidget {
   final Color accent;
   final Color red;
 
+  static String _hex(Color c) =>
+      '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+
   @override
   Widget build(BuildContext context) {
     final isX = symbol == 'X';
@@ -411,87 +415,41 @@ class _TttPiece extends StatelessWidget {
       return Text(
         symbol,
         style: TextStyle(
-          fontSize: 52,
+          fontSize: 54,
           fontWeight: FontWeight.w900,
           color: color,
         ),
       );
     }
-    return CustomPaint(
-      size: const Size(64, 64),
-      painter: _TttSymbolPainter(
-        isX: isX,
-        color: color,
-        strokeWidth: theme == 'minimal' ? 4.5 : (theme == 'brush' ? 11.0 : 8.5),
-        glow: theme == 'neon',
-      ),
+    final hex = _hex(color);
+    final svg = switch (theme) {
+      'brush' => isX
+          ? '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 15c11 10 25 23 39 36" stroke="$hex" stroke-width="9" stroke-linecap="round"/><path d="M51 13c-12 12-26 24-38 38" stroke="$hex" stroke-width="8.2" stroke-linecap="round" opacity="0.92"/></svg>'
+          : '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M33 11c-14 0-23 9-22 22 1 13 10 21 23 20 13-1 21-10 20-23-1-12-9-19-21-19z" stroke="$hex" stroke-width="8.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      'minimal' => isX
+          ? '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 18L46 46M46 18L18 46" stroke="$hex" stroke-width="4" stroke-linecap="square"/></svg>'
+          : '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="17" stroke="$hex" stroke-width="4"/></svg>',
+      'neon' => isX
+          ? '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 15L49 49M49 15L15 49" stroke="$hex" stroke-width="7.5" stroke-linecap="round"/></svg>'
+          : '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="19" stroke="$hex" stroke-width="7.5"/></svg>',
+      _ => isX
+          ? '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 16L48 48M48 16L16 48" stroke="$hex" stroke-width="8.5" stroke-linecap="round"/></svg>'
+          : '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="18" stroke="$hex" stroke-width="8.5"/></svg>',
+    };
+    return DecoratedBox(
+      decoration: theme == 'neon'
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.45),
+                  blurRadius: 18,
+                  spreadRadius: -4,
+                ),
+              ],
+            )
+          : const BoxDecoration(),
+      child: SvgPicture.string(svg, width: 66, height: 66, fit: BoxFit.contain),
     );
   }
-}
-
-class _TttSymbolPainter extends CustomPainter {
-  const _TttSymbolPainter({
-    required this.isX,
-    required this.color,
-    required this.strokeWidth,
-    required this.glow,
-  });
-
-  final bool isX;
-  final Color color;
-  final double strokeWidth;
-  final bool glow;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-    if (glow) {
-      paint.maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-    }
-    final pad = strokeWidth * 0.9;
-    if (isX) {
-      canvas.drawLine(
-        Offset(pad, pad),
-        Offset(size.width - pad, size.height - pad),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(size.width - pad, pad),
-        Offset(pad, size.height - pad),
-        paint,
-      );
-      if (glow) {
-        paint.maskFilter = null;
-        canvas.drawLine(
-          Offset(pad, pad),
-          Offset(size.width - pad, size.height - pad),
-          paint,
-        );
-        canvas.drawLine(
-          Offset(size.width - pad, pad),
-          Offset(pad, size.height - pad),
-          paint,
-        );
-      }
-    } else {
-      final r = (size.shortestSide - pad * 2) / 2;
-      final c = Offset(size.width / 2, size.height / 2);
-      canvas.drawCircle(c, r, paint);
-      if (glow) {
-        paint.maskFilter = null;
-        canvas.drawCircle(c, r, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TttSymbolPainter old) =>
-      old.isX != isX ||
-      old.color != color ||
-      old.strokeWidth != strokeWidth ||
-      old.glow != glow;
 }

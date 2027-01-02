@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/games/draughts/draughts_engine.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
@@ -502,53 +503,76 @@ class _DraughtsDisc extends StatelessWidget {
   final DraughtsPiece piece;
   final String theme;
 
+  static final Map<String, String> _svgCache = {};
+
+  static String _buildSvg(bool isWhite, bool isKing, String theme) {
+    switch (theme) {
+      case 'letter':
+        final bg = isWhite ? '#f8f4ea' : '#1c1f24';
+        final fg = isWhite ? '#1c1917' : '#f8f4ea';
+        final rim = isWhite ? '#475569' : '#94a3b8';
+        final letter = isKing ? 'K' : 'M';
+        final badgeColor = isKing ? '#f59e0b' : rim;
+        return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="22.5" cy="23.5" r="17" fill="rgba(0,0,0,0.35)"/>'
+            '<circle cx="22.5" cy="22.5" r="17" fill="$bg" stroke="$badgeColor" stroke-width="2.6"/>'
+            '<text x="22.5" y="29.5" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="800" fill="$fg">$letter</text>'
+            '</svg>';
+      case 'flat':
+        final fill = isWhite ? '#f5f3ee' : '#222428';
+        final rim = isWhite ? '#5a5650' : '#8b8f96';
+        final crown = isKing
+            ? '<path d="M14 27.5h17l1.8-9.2-5.2 3.8L22.5 14l-5.1 8.1-5.2-3.8L14 27.5z" fill="#eab308"/>'
+            : '<circle cx="22.5" cy="22.5" r="8" fill="none" stroke="$rim" stroke-width="1.6" opacity="0.5"/>';
+        return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="22.5" cy="22.5" r="17" fill="$fill" stroke="$rim" stroke-width="2"/>$crown</svg>';
+      case 'wood':
+        final outer = isWhite ? '#e8cfa0' : '#4a2c18';
+        final mid = isWhite ? '#d6b479' : '#3a2110';
+        final rim = isWhite ? '#8a6232' : '#9c7246';
+        final groove = isWhite ? '#b58b52' : '#221208';
+        final crown = isKing
+            ? '<path d="M13 28.5h19l2-10-5.8 4.2L22.5 14l-5.7 8.7L11 18.5l2 10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/>'
+            : '';
+        return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="22.5" cy="23.5" r="17" fill="rgba(0,0,0,0.4)"/>'
+            '<circle cx="22.5" cy="22.5" r="17" fill="$outer" stroke="$rim" stroke-width="1.8"/>'
+            '<circle cx="22.5" cy="22.5" r="13" fill="$mid" stroke="$groove" stroke-width="1.4"/>'
+            '<circle cx="22.5" cy="22.5" r="8.8" fill="$outer" stroke="$groove" stroke-width="1.1"/>$crown</svg>';
+      case 'contrast':
+        final outer = isWhite ? '#fef3c7' : '#0f172a';
+        final rim = isWhite ? '#b45309' : '#38bdf8';
+        final inner = isWhite ? '#f59e0b' : '#0284c7';
+        final crown = isKing
+            ? '<polygon points="22.5,11 26,19 34,19 27.5,24 30,32 22.5,27 15,32 17.5,24 11,19 19,19" fill="${isWhite ? '#78350f' : '#fde047'}"/>'
+            : '<circle cx="22.5" cy="22.5" r="6.5" fill="none" stroke="$inner" stroke-width="2.4"/>';
+        return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="22.5" cy="22.5" r="17" fill="$outer" stroke="$rim" stroke-width="3.2"/>$crown</svg>';
+      default: // classic
+        final outer = isWhite ? '#f8fafc' : '#1e293b';
+        final mid = isWhite ? '#e2e8f0' : '#334155';
+        final rim = isWhite ? '#64748b' : '#94a3b8';
+        final groove = isWhite ? '#cbd5e1' : '#0f172a';
+        final crown = isKing
+            ? '<path d="M13 28.5h19l2-10-5.8 4.2L22.5 14l-5.7 8.7L11 18.5l2 10z" fill="#fbbf24" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/><rect x="13" y="29.5" width="19" height="2.6" rx="1.2" fill="#f59e0b" stroke="#78350f" stroke-width="1.2"/>'
+            : '';
+        return '<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg">'
+            '<circle cx="22.5" cy="23.5" r="17" fill="rgba(2,6,23,0.45)"/>'
+            '<circle cx="22.5" cy="22.5" r="17" fill="$outer" stroke="$rim" stroke-width="1.8"/>'
+            '<circle cx="22.5" cy="22.5" r="13.2" fill="$mid" stroke="$groove" stroke-width="1.4"/>'
+            '<circle cx="22.5" cy="22.5" r="9.4" fill="$outer" stroke="$groove" stroke-width="1.2"/>$crown</svg>';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isW = piece.color == 'w';
-    final bg = isW
-        ? (theme == 'wood' ? const Color(0xFFF0D3A0) : const Color(0xFFF2EFE9))
-        : (theme == 'wood' ? const Color(0xFF422714) : const Color(0xFF202020));
-    final rim = isW ? const Color(0xFF8C857A) : const Color(0xFF555555);
+    final key = '$theme:$isW:${piece.king}';
+    final svg = _svgCache.putIfAbsent(key, () => _buildSvg(isW, piece.king, theme));
     return FractionallySizedBox(
-      widthFactor: 0.82,
-      heightFactor: 0.82,
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: bg,
-          border: Border.all(
-            color: rim,
-            width: theme == 'contrast' ? 2.4 : 1.8,
-          ),
-          boxShadow: theme == 'flat'
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 2.5,
-                    offset: const Offset(0, 1.5),
-                  ),
-                ],
-        ),
-        child: Center(
-          child: piece.king
-              ? Icon(
-                  Icons.workspace_premium_rounded,
-                  size: 16,
-                  color: const Color(0xFFD59120),
-                )
-              : theme == 'letter'
-                  ? Text(
-                      isW ? 'W' : 'B',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: isW ? Colors.black : Colors.white,
-                      ),
-                    )
-                  : null,
-        ),
-      ),
+      widthFactor: 0.92,
+      heightFactor: 0.92,
+      child: SvgPicture.string(svg, fit: BoxFit.contain),
     );
   }
 }

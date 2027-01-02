@@ -429,24 +429,44 @@ class _OthelloDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBlack = side == 'b';
-    final bg = isBlack
-        ? (theme == 'wood' ? const Color(0xFF3D2516) : const Color(0xFF171717))
-        : (theme == 'wood' ? const Color(0xFFEED5AE) : const Color(0xFFF6F4EF));
-    final border = isBlack ? const Color(0xFF060606) : const Color(0xFF9C9991);
+    final bg = switch (theme) {
+      'wood' => isBlack ? const Color(0xFF3E2414) : const Color(0xFFECD2A4),
+      'contrast' =>
+        isBlack ? const Color(0xFF0F172A) : const Color(0xFFFEF3C7),
+      'flat' => isBlack ? const Color(0xFF1E2024) : const Color(0xFFF3F2EE),
+      _ => isBlack ? const Color(0xFF171717) : const Color(0xFFF6F4EF),
+    };
+    final border = switch (theme) {
+      'contrast' =>
+        isBlack ? const Color(0xFF38BDF8) : const Color(0xFFB45309),
+      'wood' => isBlack ? const Color(0xFF8C5A2B) : const Color(0xFF9C7240),
+      _ => isBlack ? const Color(0xFF060606) : const Color(0xFF9C9991),
+    };
     return FractionallySizedBox(
-      widthFactor: 0.84,
-      heightFactor: 0.84,
+      widthFactor: 0.85,
+      heightFactor: 0.85,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: bg,
-          border: Border.all(color: border, width: theme == 'contrast' ? 2.2 : 1.2),
+          gradient: theme == 'classic'
+              ? RadialGradient(
+                  center: const Alignment(-0.3, -0.35),
+                  colors: isBlack
+                      ? const [Color(0xFF525252), Color(0xFF121212)]
+                      : const [Color(0xFFFFFFFF), Color(0xFFDDD8CE)],
+                )
+              : null,
+          border: Border.all(
+            color: border,
+            width: theme == 'contrast' ? 2.8 : (theme == 'wood' ? 1.8 : 1.2),
+          ),
           boxShadow: theme == 'flat'
               ? null
               : [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
+                    color: Colors.black.withValues(alpha: 0.36),
                     blurRadius: 3,
                     offset: const Offset(0, 1.5),
                   ),
@@ -457,13 +477,49 @@ class _OthelloDisc extends StatelessWidget {
                 child: Text(
                   isBlack ? 'B' : 'W',
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
                     color: isBlack ? Colors.white : Colors.black,
                   ),
                 ),
               )
-            : null,
+            : theme == 'wood'
+                ? Center(
+                    child: FractionallySizedBox(
+                      widthFactor: 0.68,
+                      heightFactor: 0.68,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isBlack
+                                ? const Color(0xFF6B4220)
+                                : const Color(0xFFB8925A),
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : theme == 'contrast'
+                    ? Center(
+                        child: FractionallySizedBox(
+                          widthFactor: 0.45,
+                          heightFactor: 0.45,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isBlack
+                                    ? const Color(0xFF0284C7)
+                                    : const Color(0xFFF59E0B),
+                                width: 2.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
       ),
     );
   }

@@ -425,6 +425,12 @@ class _C4Disc extends StatelessWidget {
     final fill = side == null
         ? emptyColor
         : (isRed ? const Color(0xFFE13D3D) : const Color(0xFFF2C938));
+    final borderColor = isWin
+        ? Colors.white
+        : side == null
+            ? const Color(0xFF0E2958)
+            : (isRed ? const Color(0xFF9E1F1F) : const Color(0xFFAD8B0E));
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       decoration: BoxDecoration(
@@ -432,51 +438,76 @@ class _C4Disc extends StatelessWidget {
         color: fill,
         gradient: side != null && theme == 'glass'
             ? RadialGradient(
-                center: const Alignment(-0.3, -0.35),
+                center: const Alignment(-0.32, -0.36),
                 colors: [
-                  Colors.white.withValues(alpha: 0.72),
+                  Colors.white.withValues(alpha: 0.78),
                   fill,
-                  fill.withValues(alpha: 0.8),
+                  fill.withValues(alpha: 0.82),
                 ],
               )
-            : null,
+            : side != null && theme == 'classic'
+                ? RadialGradient(
+                    center: const Alignment(-0.25, -0.25),
+                    colors: [
+                      Color.lerp(fill, Colors.white, 0.22)!,
+                      fill,
+                      Color.lerp(fill, Colors.black, 0.14)!,
+                    ],
+                  )
+                : null,
         border: Border.all(
-          color: isWin
-              ? Colors.white
-              : side == null
-                  ? const Color(0xFF0E2958)
-                  : (isRed ? const Color(0xFF9E1F1F) : const Color(0xFFAD8B0E)),
-          width: isWin ? 3.0 : 1.5,
+          color: borderColor,
+          width: isWin ? 3.0 : (theme == 'flat' ? 1.0 : 1.8),
         ),
         boxShadow: isWin
             ? [
                 BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.65),
+                  color: Colors.white.withValues(alpha: 0.7),
                   blurRadius: 8,
                 ),
               ]
             : null,
       ),
-      child: side != null && theme == 'letter'
-          ? Center(
-              child: Text(
-                isRed ? 'R' : 'Y',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                  color: isRed ? Colors.white : const Color(0xFF3A2C00),
+      child: side == null
+          ? null
+          : switch (theme) {
+              'letter' => Center(
+                  child: Text(
+                    isRed ? 'R' : 'Y',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      color: isRed ? Colors.white : const Color(0xFF3A2C00),
+                    ),
+                  ),
                 ),
-              ),
-            )
-          : side != null && theme == 'pattern'
-              ? Center(
+              'pattern' => Center(
                   child: Icon(
-                    isRed ? Icons.close_rounded : Icons.circle_outlined,
-                    size: 16,
+                    isRed ? Icons.star_rounded : Icons.circle_outlined,
+                    size: isRed ? 20 : 17,
                     color: isRed ? Colors.white : const Color(0xFF3A2C00),
                   ),
-                )
-              : null,
+                ),
+              'classic' => Center(
+                  child: FractionallySizedBox(
+                    widthFactor: 0.68,
+                    heightFactor: 0.68,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: (isRed
+                                  ? const Color(0xFF8C1919)
+                                  : const Color(0xFFA68107))
+                              .withValues(alpha: 0.55),
+                          width: 1.8,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              _ => null,
+            },
     );
   }
 }

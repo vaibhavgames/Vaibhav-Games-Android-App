@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/games/arimaa/arimaa_engine.dart';
+import 'package:vaibhav_games/src/games/arimaa/arimaa_pieces.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/service/arcade_repository.dart';
@@ -413,8 +414,9 @@ class _ArimaaScreenState extends ConsumerState<ArimaaScreen> {
                         color: Colors.white.withValues(alpha: 0.35),
                       ),
                     if (p != null)
-                      _ArimaaBadge(
-                        piece: p,
+                      ArimaaPieceWidget(
+                        color: p.color,
+                        type: p.type,
                         theme: pieceTheme,
                         frozen: frozen,
                       ),
@@ -442,79 +444,6 @@ class _ArimaaScreenState extends ConsumerState<ArimaaScreen> {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _ArimaaBadge extends StatelessWidget {
-  const _ArimaaBadge({
-    required this.piece,
-    required this.theme,
-    required this.frozen,
-  });
-
-  final ArimaaPiece piece;
-  final String theme;
-  final bool frozen;
-
-  @override
-  Widget build(BuildContext context) {
-    final isGold = piece.color == 'g';
-    final bg = isGold
-        ? (theme == 'wooden' ? const Color(0xFFD9A452) : const Color(0xFFF3C669))
-        : (theme == 'wooden' ? const Color(0xFF7D7B75) : const Color(0xFFD6DAE0));
-    final border = isGold ? const Color(0xFF8A560B) : const Color(0xFF474E57);
-    final label = switch (piece.type) {
-      'E' => 'E',
-      'M' => 'M',
-      'H' => 'H',
-      'D' => 'D',
-      'C' => 'C',
-      _ => 'R',
-    };
-    return FractionallySizedBox(
-      widthFactor: 0.84,
-      heightFactor: 0.84,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(theme == 'minimal' ? 6 : 10),
-              border: Border.all(
-                color: frozen ? Colors.lightBlueAccent : border,
-                width: frozen ? 2.6 : (theme == 'bold' ? 2.8 : 1.8),
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: isGold
-                        ? const Color(0xFF4A2E04)
-                        : const Color(0xFF20262E),
-                  ),
-                ),
-                Text(
-                  '${piece.strength}',
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w700,
-                    color: isGold
-                        ? const Color(0xFF6B4207)
-                        : const Color(0xFF4A5461),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

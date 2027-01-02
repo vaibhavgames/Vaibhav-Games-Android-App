@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vaibhav_games/src/games/arimaa/arimaa_engine.dart';
+import 'package:vaibhav_games/src/games/arimaa/arimaa_pieces.dart';
 import 'package:vaibhav_games/src/games/chess/chess_engine.dart';
 import 'package:vaibhav_games/src/games/connect_four/connect_four_engine.dart';
 import 'package:vaibhav_games/src/games/draughts/draughts_engine.dart';
 import 'package:vaibhav_games/src/games/go/go_engine.dart';
 import 'package:vaibhav_games/src/games/othello/othello_engine.dart';
 import 'package:vaibhav_games/src/games/shogi/shogi_engine.dart';
+import 'package:vaibhav_games/src/games/shogi/shogi_pieces.dart';
 import 'package:vaibhav_games/src/games/tic_tac_toe/tic_tac_toe_engine.dart';
 import 'package:vaibhav_games/src/model/arcade_store.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
@@ -169,5 +171,39 @@ void main() {
       expect(find.text(game.name), findsWidgets,
           reason: '${game.name} screen should render title');
     }
+  });
+
+  test('Arimaa and Shogi piece sets generate distinct SVGs and labels', () {
+    // Check Arimaa animal SVG themes
+    final arimaaClassic = ArimaaPieceWidget.svgFor('E', 'classic', true);
+    final arimaaMinimal = ArimaaPieceWidget.svgFor('E', 'minimal', true);
+    final arimaaBold = ArimaaPieceWidget.svgFor('E', 'bold', true);
+    final arimaaWood = ArimaaPieceWidget.svgFor('E', 'wooden', true);
+    expect(arimaaClassic, contains('<path'));
+    expect(arimaaMinimal, contains('fill="none"'));
+    expect(arimaaBold, isNot(equals(arimaaClassic)));
+    expect(arimaaWood, isNot(equals(arimaaClassic)));
+
+    // Check Shogi arrow SVG and labels
+    final rookArrow = ShogiPieceWidget.arrowSvgFor('R', false);
+    final knightArrow = ShogiPieceWidget.arrowSvgFor('N', false);
+    final dragonArrow = ShogiPieceWidget.arrowSvgFor('+R', true);
+    expect(rookArrow, contains('<line'));
+    expect(knightArrow, contains('L10.5 6.5'));
+    expect(dragonArrow, contains('#b71c1c'));
+    expect(
+      ShogiPieceWidget.shortLabelFor(
+        const ShogiPiece(color: 'b', type: 'R'),
+        'english',
+      ),
+      equals('Rook'),
+    );
+    expect(
+      ShogiPieceWidget.shortLabelFor(
+        const ShogiPiece(color: 'w', type: 'K'),
+        'kanji',
+      ),
+      equals('王'),
+    );
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/games/shogi/shogi_engine.dart';
+import 'package:vaibhav_games/src/games/shogi/shogi_pieces.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/service/arcade_repository.dart';
@@ -25,21 +26,6 @@ String? _computeShogiUsi(Map<String, Object?> args) {
   }
   return ShogiEngine.chooseAiMove(state, args['level'] as int)?.toUsi();
 }
-
-const Map<String, String> _kanji = {
-  'K': '玉', 'R': '飛', 'B': '角', 'G': '金', 'S': '銀', 'N': '桂', 'L': '香', 'P': '歩',
-  '+R': '龍', '+B': '馬', '+S': '全', '+N': '圭', '+L': '杏', '+P': 'と',
-};
-
-const Map<String, String> _kanji2 = {
-  'K': '王將', 'R': '飛車', 'B': '角行', 'G': '金將', 'S': '銀將', 'N': '桂馬', 'L': '香車', 'P': '步兵',
-  '+R': '龍王', '+B': '龍馬', '+S': '成銀', '+N': '成桂', '+L': '成香', '+P': 'と金',
-};
-
-const Map<String, String> _eng = {
-  'K': 'K', 'R': 'R', 'B': 'B', 'G': 'G', 'S': 'S', 'N': 'N', 'L': 'L', 'P': 'P',
-  '+R': '+R', '+B': '+B', '+S': '+S', '+N': '+N', '+L': '+L', '+P': '+P',
-};
 
 class ShogiScreen extends ConsumerStatefulWidget {
   const ShogiScreen({
@@ -429,14 +415,8 @@ class _ShogiScreenState extends ConsumerState<ShogiScreen> {
     );
   }
 
-  String _pieceLabel(ShogiPiece p, String theme) {
-    final key = p.promoted ? '+${p.type}' : p.type;
-    return switch (theme) {
-      'kanji' => _kanji[key] ?? p.type,
-      'kanji2' => _kanji2[key] ?? p.type,
-      _ => _eng[key] ?? p.type,
-    };
-  }
+  String _pieceLabel(ShogiPiece p, String theme) =>
+      ShogiPieceWidget.shortLabelFor(p, theme);
 
   @override
   Widget build(BuildContext context) {
@@ -577,9 +557,9 @@ class _ShogiScreenState extends ConsumerState<ShogiScreen> {
                         if (p != null)
                           Transform.rotate(
                             angle: (p.color == 'w') != _flipped ? math.pi : 0,
-                            child: _ShogiTile(
-                              label: _pieceLabel(p, pieceTheme),
-                              promoted: p.promoted,
+                            child: ShogiPieceWidget(
+                              piece: p,
+                              theme: pieceTheme,
                             ),
                           ),
                         if (isTarget)
@@ -610,57 +590,4 @@ class _ShogiScreenState extends ConsumerState<ShogiScreen> {
       ),
     );
   }
-}
-
-class _ShogiTile extends StatelessWidget {
-  const _ShogiTile({required this.label, required this.promoted});
-
-  final String label;
-  final bool promoted;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _ShogiPentagonPainter(),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: label.length > 1 ? 10.5 : 14.5,
-              fontWeight: FontWeight.w800,
-              color: promoted ? const Color(0xFFB71C1C) : const Color(0xFF1F170D),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShogiPentagonPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path()
-      ..moveTo(w * 0.5, h * 0.08)
-      ..lineTo(w * 0.84, h * 0.26)
-      ..lineTo(w * 0.90, h * 0.92)
-      ..lineTo(w * 0.10, h * 0.92)
-      ..lineTo(w * 0.16, h * 0.26)
-      ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFFF6DFAB));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF7B5724)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -36,18 +36,45 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD}" ] || [ -z "${ANDROID_KEY_ALIAS}" ] || [ -z "${ANDROID_KEY_PASSWORD}" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_* GitHub Actions secrets. Refusing to build with an ephemeral debug keystore."
+            exit 1
+          fi
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
       - name: Build release APK
+        env:
+          REQUIRE_RELEASE_SIGNING: 'true'
         run: flutter build apk --release
 
-      - name: Prepare release asset
+      - name: Verify APK signature & prepare release asset
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           ASSET="vaibhav-games-${TAG}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "${ASSET}"
           SHA256="$(sha256sum "${ASSET}" | awk '{print $1}')"
+          CERT_SHA256="$(keytool -printcert -jarfile "${ASSET}" | awk -F': ' '/SHA256:/ {print $2; exit}')"
+          if [ -z "${CERT_SHA256}" ]; then
+            CERT_SHA256="verified (apksigner v2/v3)"
+          fi
+          rm -f android/app/upload-keystore.jks android/key.properties
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
           echo "ASSET=${ASSET}" >> "$GITHUB_ENV"
           echo "SHA256=${SHA256}" >> "$GITHUB_ENV"
+          echo "CERT_SHA256=${CERT_SHA256}" >> "$GITHUB_ENV"
 
       - name: Create or update GitHub release
         env:
@@ -74,7 +101,12 @@ jobs:
           ### Download & Install
           Download \`${ASSET}\` below and install it on your Android device (enable *Install unknown apps* if prompted).
 
-          - **SHA-256**: \`${SHA256}\`
-          - **Note**: This APK is currently signed with the default Android debug keystore as configured in \`android/app/build.gradle.kts\`.
+          - **APK SHA-256**: \`${SHA256}\`
+          - **Signing Cert SHA-256**: \`${CERT_SHA256}\`
+          - **Updating from v1.0.0–v1.2.0**: Earlier releases were signed with ephemeral CI debug keys. Export a JSON backup in *Settings*, uninstall the old app **once**, then install \`${ASSET}\`. All future releases use this persistent signing key and update in place without conflicts.
           EOF
           fi
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/constants.dart';
 import 'package:vaibhav_games/src/model/arcade_store.dart';
@@ -8,7 +9,7 @@ import 'package:vaibhav_games/src/styles/styles.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 import 'package:vaibhav_games/src/widgets/game_icon.dart';
 
-/// Lichess-style bottom sheet for configuring a game before launching.
+/// Lichess Mobile v2 style bottom sheet for configuring a game before launching.
 Future<GameLaunchConfig?> showQuickLaunchSheet(
   BuildContext context, {
   required GameMeta game,
@@ -63,6 +64,28 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
         : widget.game.defaultPieceTheme;
   }
 
+  Color? _sideDotColor(String value) {
+    return switch (value) {
+      'w' => const Color(0xFFF5F3F0),
+      'b' => const Color(0xFF202020),
+      'g' => const Color(0xFFD59120),
+      's' => const Color(0xFFB8BEC6),
+      'r' => const Color(0xFFE13D3D),
+      'y' => const Color(0xFFF2C938),
+      'X' => const Color(0xFF3692E7),
+      'O' => const Color(0xFFCC3333),
+      _ => null,
+    };
+  }
+
+  Color _clockAccent(String tc, VaibhavPalette palette) {
+    return switch (tc) {
+      '3+2' || '5+0' => palette.amber,
+      '10+5' => palette.green,
+      _ => palette.accent,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -72,14 +95,16 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
     final engineRating = engineSnap != null
         ? Glicko2Helper.formatRating(engineSnap.rating, engineSnap.rd)
         : '${Glicko2Helper.initialEngineRating(widget.game.id, _difficulty)}?';
+    final diffNum = int.tryParse(_difficulty) ?? 4;
+    final diffLabel = kDifficultyLabels[_difficulty] ?? 'Club';
 
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          16,
+          20,
           0,
-          16,
-          16 + MediaQuery.viewInsetsOf(context).bottom,
+          20,
+          18 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -88,7 +113,7 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
             children: [
               Row(
                 children: [
-                  GameIcon(game: widget.game, size: 42),
+                  GameIcon(game: widget.game, size: 46),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -97,13 +122,14 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                         Text(
                           widget.game.name,
                           style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
                             color: palette.textStrong,
+                            letterSpacing: -0.3,
                           ),
                         ),
                         Text(
-                          '${widget.game.engineName} (${widget.game.engineBadge})',
+                          '${widget.game.engineName} (${widget.game.engineBadge}) • Your rating ${stats.rating.formatted}',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: palette.textMuted,
@@ -114,78 +140,141 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               if (active != null) ...[
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).pop(
-                    GameLaunchConfig(gameId: widget.game.id, resume: true),
-                  ),
-                  icon: Icon(Icons.play_arrow_rounded, color: palette.accent),
-                  label: Text(
-                    'Resume saved game (${active.moveCount} moves)',
+                Material(
+                  color: palette.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(
+                      Icons.play_circle_filled_rounded,
+                      color: palette.accent,
+                    ),
+                    title: Text(
+                      'Resume game in progress',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: palette.textStrong,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${active.moveCount} move${active.moveCount == 1 ? '' : 's'} saved',
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: palette.accent,
+                    ),
+                    onTap: () => Navigator.of(context).pop(
+                      GameLaunchConfig(gameId: widget.game.id, resume: true),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
               ],
-              _SectionLabel('Mode'),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ChoiceTile(
-                      label: 'vs Computer',
-                      selected: _mode == 'ai',
-                      onTap: () => setState(() => _mode = 'ai'),
-                    ),
+              _SectionLabel('Opponent'),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'ai',
+                    icon: Icon(Icons.memory_rounded, size: 18),
+                    label: Text('vs Computer'),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _ChoiceTile(
-                      label: 'Over the Board',
-                      selected: _mode == 'pvp',
-                      onTap: () => setState(() => _mode = 'pvp'),
-                    ),
+                  ButtonSegment(
+                    value: 'pvp',
+                    icon: Icon(Icons.people_outline_rounded, size: 18),
+                    label: Text('Over the Board'),
                   ),
                 ],
+                selected: {_mode},
+                onSelectionChanged: (s) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _mode = s.first);
+                },
               ),
               if (_mode == 'ai') ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 18),
                 Row(
                   children: [
-                    _SectionLabel('AI Level'),
+                    _SectionLabel('AI Strength'),
                     const Spacer(),
-                    Text(
-                      'Engine Rating: $engineRating',
-                      style: Styles.tabular.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: palette.accent,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceDeep,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'L$diffNum $diffLabel • $engineRating',
+                        style: Styles.tabular.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.accent,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                Slider(
+                  value: diffNum.toDouble(),
+                  min: 1,
+                  max: 8,
+                  divisions: 7,
+                  label: 'Level $diffNum ($diffLabel)',
+                  onChanged: (val) {
+                    final next = val.round().toString();
+                    if (next != _difficulty) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _difficulty = next);
+                    }
+                  },
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     for (final level in kDifficultyLevels)
-                      SizedBox(
-                        width: 38,
-                        child: _ChoiceTile(
-                          label: level,
-                          selected: _difficulty == level,
-                          onTap: () => setState(() => _difficulty = level),
-                          compact: true,
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _difficulty = level);
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: 34,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _difficulty == level
+                                ? palette.accent
+                                : palette.surfaceDeep,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            level,
+                            style: Styles.tabular.copyWith(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: _difficulty == level
+                                  ? Colors.white
+                                  : palette.textMuted,
+                            ),
+                          ),
                         ),
                       ),
                   ],
                 ),
               ],
               if (widget.game.hasVariants) ...[
-                const SizedBox(height: 14),
-                _SectionLabel('Board Size'),
-                const SizedBox(height: 6),
+                const SizedBox(height: 18),
+                _SectionLabel('Board size'),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     for (var i = 0; i < widget.game.variants.length; i++) ...[
@@ -204,27 +293,34 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                 ),
               ],
               if (widget.game.hasClock) ...[
-                const SizedBox(height: 14),
-                _SectionLabel('Time Control'),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                const SizedBox(height: 18),
+                _SectionLabel('Time control'),
+                const SizedBox(height: 8),
+                GridView.count(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.55,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
                     for (final tc in kTimeControls)
                       _ChoiceTile(
-                        label: tc == 'off' ? 'Unlimited' : tc,
+                        label: tc == 'off' ? '∞' : tc,
+                        sublabel: tc == 'off'
+                            ? 'Casual'
+                            : (tc == '10+5' ? 'Rapid' : 'Blitz'),
+                        accent: _clockAccent(tc, palette),
                         selected: _timeControl == tc,
                         onTap: () => setState(() => _timeControl = tc),
-                        compact: true,
                       ),
                   ],
                 ),
               ],
               if (_mode == 'ai') ...[
-                const SizedBox(height: 14),
-                _SectionLabel('Play As'),
-                const SizedBox(height: 6),
+                const SizedBox(height: 18),
+                _SectionLabel('Play as'),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     for (var i = 0; i < widget.game.sideOptions.length; i++) ...[
@@ -232,6 +328,8 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                       Expanded(
                         child: _ChoiceTile(
                           label: widget.game.sideOptions[i].label,
+                          dotColor:
+                              _sideDotColor(widget.game.sideOptions[i].value),
                           selected: _color == widget.game.sideOptions[i].value,
                           onTap: () => setState(
                             () => _color = widget.game.sideOptions[i].value,
@@ -243,38 +341,43 @@ class _QuickLaunchSheetState extends State<_QuickLaunchSheet> {
                 ),
               ],
               if (widget.game.hasShogiPieceSet) ...[
-                const SizedBox(height: 14),
-                _SectionLabel('Piece Style'),
-                const SizedBox(height: 6),
+                const SizedBox(height: 18),
+                _SectionLabel('Piece style'),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final theme in widget.game.pieceThemes)
-                      _ChoiceTile(
-                        label: theme.label,
+                      ChoiceChip(
+                        label: Text(theme.label),
                         selected: _pieceSet == theme.value,
-                        onTap: () => setState(() => _pieceSet = theme.value),
-                        compact: true,
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _pieceSet = theme.value);
+                        },
                       ),
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(
-                  GameLaunchConfig(
-                    gameId: widget.game.id,
-                    mode: _mode,
-                    difficulty: _mode == 'ai' ? _difficulty : null,
-                    timeControl: widget.game.hasClock ? _timeControl : null,
-                    color: _mode == 'ai' ? _color : null,
-                    variant: _variant,
-                    pieceSet: widget.game.hasShogiPieceSet ? _pieceSet : null,
-                  ),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text('Start New ${widget.game.shortName} Game'),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  Navigator.of(context).pop(
+                    GameLaunchConfig(
+                      gameId: widget.game.id,
+                      mode: _mode,
+                      difficulty: _mode == 'ai' ? _difficulty : null,
+                      timeControl: widget.game.hasClock ? _timeControl : null,
+                      color: _mode == 'ai' ? _color : null,
+                      variant: _variant,
+                      pieceSet: widget.game.hasShogiPieceSet ? _pieceSet : null,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                label: Text('Start ${widget.game.shortName}'),
               ),
             ],
           ),
@@ -292,8 +395,8 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      text.toUpperCase(),
-      style: Styles.sectionTitle.copyWith(color: context.palette.textMuted),
+      text,
+      style: Styles.sectionHeader.copyWith(color: context.palette.textMuted),
     );
   }
 }
@@ -303,45 +406,85 @@ class _ChoiceTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.compact = false,
+    this.sublabel,
+    this.accent,
+    this.dotColor,
   });
 
   final String label;
+  final String? sublabel;
+  final Color? accent;
+  final Color? dotColor;
   final bool selected;
   final VoidCallback onTap;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final hi = accent ?? palette.accent;
     return Material(
-      color: selected
-          ? palette.accent.withValues(alpha: 0.18)
-          : palette.surfaceDeep,
-      borderRadius: BorderRadius.circular(4),
+      color: selected ? hi.withValues(alpha: 0.18) : palette.surfaceDeep,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 10 : 12,
-            vertical: compact ? 8 : 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? palette.accent : palette.border,
-              width: selected ? 1.4 : 1,
+              color: selected ? hi : Colors.transparent,
+              width: 1.5,
             ),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? palette.accent : palette.textStrong,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dotColor != null) ...[
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: palette.border, width: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Styles.tabular.copyWith(
+                        fontSize: 13.5,
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
+                        color: selected ? hi : palette.textStrong,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (sublabel != null)
+                Text(
+                  sublabel!,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? hi : palette.textMuted,
+                  ),
+                ),
+            ],
           ),
         ),
       ),

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
-/// Displays the game's crisp vector icon inside a subtle Lichess-styled badge.
+/// Displays the game's crisp vector icon inside a soft Lichess v2 badge.
 class GameIcon extends StatelessWidget {
   const GameIcon({
     super.key,
@@ -21,8 +21,8 @@ class GameIcon extends StatelessWidget {
     final palette = context.palette;
     final svg = SvgPicture.string(
       game.svgIcon,
-      width: framed ? size * 0.68 : size,
-      height: framed ? size * 0.68 : size,
+      width: framed ? size * 0.66 : size,
+      height: framed ? size * 0.66 : size,
     );
 
     if (!framed) return svg;
@@ -31,9 +31,8 @@ class GameIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: palette.surfaceDeep,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: palette.border),
+        color: palette.surfaceElevated,
+        borderRadius: BorderRadius.circular(size * 0.24),
       ),
       alignment: Alignment.center,
       child: svg,

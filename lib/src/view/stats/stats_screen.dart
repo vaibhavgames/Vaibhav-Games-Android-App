@@ -10,13 +10,28 @@ import 'package:vaibhav_games/src/service/arcade_repository.dart';
 import 'package:vaibhav_games/src/service/share_service.dart';
 import 'package:vaibhav_games/src/styles/styles.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
+import 'package:vaibhav_games/src/tab_navigation.dart';
 import 'package:vaibhav_games/src/view/play/game_webview_screen.dart';
+import 'package:vaibhav_games/src/view/stats/game_stats_screen.dart';
 import 'package:vaibhav_games/src/widgets/game_icon.dart';
+import 'package:vaibhav_games/src/widgets/haptics.dart';
+import 'package:vaibhav_games/src/widgets/list_section.dart';
 import 'package:vaibhav_games/src/widgets/rating_badge.dart';
-import 'package:vaibhav_games/src/widgets/rating_sparkline.dart';
+import 'package:vaibhav_games/src/widgets/time_format.dart';
+import 'package:vaibhav_games/src/widgets/wdl_bar.dart';
 
-/// Complete Arcade Stats Hub: KPIs, Glicko-2 rating sparklines, engine ratings
-/// ladder, filterable game history with replay/delete, and JSON backup import/export.
+enum _ResultFilter {
+  all('All'),
+  win('Wins'),
+  draw('Draws'),
+  loss('Losses');
+
+  const _ResultFilter(this.label);
+  final String label;
+}
+
+/// Lichess Mobile v2 style Profile / Stats hub with W/D/L overview,
+/// inset rating ladder, drill-down GameStatsScreen, and swipeable history.
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -26,6 +41,7 @@ class StatsScreen extends ConsumerStatefulWidget {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   String _historyFilter = 'all';
+  _ResultFilter _resultFilter = _ResultFilter.all;
 
   Future<void> _exportBackup() async {
     final store = ref.read(arcadeStoreProvider);
@@ -84,16 +100,33 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     }
   }
 
+  bool _matchesResult(HistoryEntry entry) {
+    return switch (_resultFilter) {
+      _ResultFilter.all => true,
+      _ResultFilter.win =>
+        entry.outcomeForUser == 'win' || entry.outcomeForUser == 'p1_win',
+      _ResultFilter.loss =>
+        entry.outcomeForUser == 'loss' || entry.outcomeForUser == 'p2_win',
+      _ResultFilter.draw =>
+        entry.outcomeForUser != 'win' &&
+            entry.outcomeForUser != 'p1_win' &&
+            entry.outcomeForUser != 'loss' &&
+            entry.outcomeForUser != 'p2_win',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final store = ref.watch(arcadeStoreProvider);
     final agg = store.aggregate;
-    final filteredHistory = _historyFilter == 'all'
-        ? store.history
-        : store.history
-            .where((h) => h.gameId == _historyFilter)
-            .toList(growable: false);
+    final scrollController =
+        ref.watch(tabScrollControllerProvider(BottomTab.stats));
+
+    final filteredHistory = store.history
+        .where((h) => _historyFilter == 'all' || h.gameId == _historyFilter)
+        .where(_matchesResult)
+        .toList(growable: false);
 
     return Scaffold(
       appBar: AppBar(
@@ -101,286 +134,411 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         actions: [
           IconButton(
             tooltip: 'Export JSON backup',
-            icon: const Icon(Icons.upload_file_rounded),
+            icon: const Icon(Icons.upload_file_outlined),
             onPressed: _exportBackup,
           ),
           IconButton(
             tooltip: 'Import JSON backup',
-            icon: const Icon(Icons.download_rounded),
+            icon: const Icon(Icons.download_outlined),
             onPressed: _importBackup,
           ),
         ],
       ),
       body: ListView(
-        padding: Styles.bodyPadding,
+        controller: scrollController,
+        padding: const EdgeInsets.only(top: 6, bottom: 28),
         children: [
-          GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.15,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _KpiCard(
-                label: 'GAMES PLAYED',
-                value: '${agg.gamesPlayed}',
-                accent: palette.accent,
-              ),
-              _KpiCard(
-                label: 'AI WIN RATE',
-                value: agg.winRatePercent != null
-                    ? '${agg.winRatePercent}%'
-                    : '—',
-                accent: palette.green,
-              ),
-              _KpiCard(
-                label: 'TOTAL MOVES',
-                value: '${agg.totalMoves}',
-                accent: palette.amber,
-              ),
-              _KpiCard(
-                label: 'TIME PLAYED',
-                value: _formatDuration(agg.totalDurationMs),
-                accent: palette.textStrong,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _exportBackup,
-                  icon: const Icon(Icons.share_rounded, size: 17),
-                  label: const Text('Export Backup'),
+          // Overview KPI card with proportional W/D/L bar
+          Padding(
+            padding: Styles.horizontalBodyPadding,
+            child: Material(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(kCardRadius),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _KpiItem(
+                            label: 'GAMES PLAYED',
+                            value: '${agg.gamesPlayed}',
+                            color: palette.accent,
+                          ),
+                        ),
+                        Expanded(
+                          child: _KpiItem(
+                            label: 'AI WIN RATE',
+                            value: agg.winRatePercent != null
+                                ? '${agg.winRatePercent}%'
+                                : '—',
+                            color: palette.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _KpiItem(
+                            label: 'TOTAL MOVES',
+                            value: '${agg.totalMoves}',
+                            color: palette.amber,
+                          ),
+                        ),
+                        Expanded(
+                          child: _KpiItem(
+                            label: 'TIME PLAYED',
+                            value: formatPlayDuration(agg.totalDurationMs),
+                            color: palette.textStrong,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (agg.wins + agg.draws + agg.losses > 0) ...[
+                      const SizedBox(height: 16),
+                      WdlBar(
+                        wins: agg.wins,
+                        draws: agg.draws,
+                        losses: agg.losses,
+                        height: 8,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${agg.wins} wins',
+                            style: Styles.tabular.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: palette.green,
+                            ),
+                          ),
+                          Text(
+                            '${agg.draws} draws',
+                            style: Styles.tabular.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                          Text(
+                            '${agg.losses} losses',
+                            style: Styles.tabular.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: palette.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _importBackup,
-                  icon: const Icon(Icons.file_open_outlined, size: 17),
-                  label: const Text('Import Backup'),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Inset Ratings Ladder (tap any game to open GameStatsScreen)
+          ListSection(
+            header: 'Ratings',
+            headerTrailing: Text(
+              'Tap for chart',
+              style: TextStyle(fontSize: 12, color: palette.textMuted),
+            ),
+            dividerIndent: 64,
+            children: [
+              for (final game in kAllGames)
+                _RatingLadderRow(
+                  game: game,
+                  stats: store.statsFor(game.id),
+                  onTap: () {
+                    AppHaptics.selection(ref);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => GameStatsScreen(game: game),
+                      ),
+                    );
+                  },
                 ),
-              ),
             ],
           ),
-          Styles.sectionSpacing,
-          Text(
-            'RATINGS & PROGRESS',
-            style: Styles.sectionTitle.copyWith(color: palette.textMuted),
-          ),
-          const SizedBox(height: 8),
-          for (final game in kAllGames) ...[
-            _GameRatingCard(game: game, stats: store.statsFor(game.id)),
-            const SizedBox(height: 8),
-          ],
-          Styles.sectionSpacing,
-          Row(
-            children: [
-              Text(
-                'MATCH HISTORY (${filteredHistory.length})',
-                style: Styles.sectionTitle.copyWith(color: palette.textMuted),
-              ),
-              const Spacer(),
-              if (agg.gamesPlayed > 0 || store.history.isNotEmpty)
-                TextButton(
-                  onPressed: _confirmResetAll,
-                  child: Text(
-                    'Reset All',
-                    style: TextStyle(color: palette.red, fontSize: 12.5),
+          const SizedBox(height: 22),
+
+          // Match History filters + grouped list
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
+            child: Row(
+              children: [
+                Text(
+                  'Match history (${filteredHistory.length})',
+                  style: Styles.sectionHeader.copyWith(color: palette.textMuted),
+                ),
+                const Spacer(),
+                if (agg.gamesPlayed > 0 || store.history.isNotEmpty)
+                  TextButton(
+                    onPressed: _confirmResetAll,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text(
+                      'Reset all',
+                      style: TextStyle(color: palette.red, fontSize: 12.5),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: Styles.horizontalBodyPadding,
+            child: Row(
+              children: [
+                for (final rf in _ResultFilter.values) ...[
+                  ChoiceChip(
+                    label: Text(rf.label),
+                    selected: _resultFilter == rf,
+                    onSelected: (_) {
+                      AppHaptics.selection(ref);
+                      setState(() => _resultFilter = rf);
+                    },
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: Styles.horizontalBodyPadding,
             child: Row(
               children: [
-                _FilterChip(
-                  label: 'All',
+                ChoiceChip(
+                  label: const Text('All games'),
                   selected: _historyFilter == 'all',
-                  onTap: () => setState(() => _historyFilter = 'all'),
+                  onSelected: (_) {
+                    AppHaptics.selection(ref);
+                    setState(() => _historyFilter = 'all');
+                  },
+                  visualDensity: VisualDensity.compact,
                 ),
                 for (final game in kAllGames) ...[
                   const SizedBox(width: 6),
-                  _FilterChip(
-                    label: game.shortName,
+                  ChoiceChip(
+                    label: Text(game.shortName),
                     selected: _historyFilter == game.id,
-                    onTap: () => setState(() => _historyFilter = game.id),
+                    onSelected: (_) {
+                      AppHaptics.selection(ref);
+                      setState(() => _historyFilter = game.id);
+                    },
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+
           if (filteredHistory.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    'No finished games recorded yet. Play any game to build your history and rating chart!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: palette.textMuted, fontSize: 13),
+            Padding(
+              padding: Styles.horizontalBodyPadding,
+              child: Material(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(kCardRadius),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.history_rounded,
+                        size: 36,
+                        color: palette.textMuted,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        store.history.isEmpty
+                            ? 'No finished games recorded yet'
+                            : 'No games match these filters',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textStrong,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        store.history.isEmpty
+                            ? 'Play any game to build your history and rating chart.'
+                            : 'Try switching the game or result filter.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: palette.textMuted,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             )
           else
-            for (final entry in filteredHistory.take(50)) ...[
-              _HistoryCard(
-                entry: entry,
-                game: findGameMeta(entry.gameId) ?? kAllGames.first,
-                onReplay: () => openGameScreen(
-                  context,
-                  ref,
-                  GameLaunchConfig(gameId: entry.gameId, replayId: entry.id),
-                ),
-                onDelete: () => ref
-                    .read(arcadeStoreProvider.notifier)
-                    .deleteHistoryEntry(entry.gameId, entry.id),
-              ),
-              const SizedBox(height: 8),
-            ],
-          const SizedBox(height: 16),
+            ListSection(
+              dividerIndent: 62,
+              children: [
+                for (final entry in filteredHistory.take(60))
+                  Dismissible(
+                    key: ValueKey('${entry.gameId}_${entry.id}'),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20),
+                      color: palette.red,
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    onDismissed: (_) {
+                      AppHaptics.light(ref);
+                      ref
+                          .read(arcadeStoreProvider.notifier)
+                          .deleteHistoryEntry(entry.gameId, entry.id);
+                    },
+                    child: _HistoryRow(
+                      entry: entry,
+                      game: findGameMeta(entry.gameId) ?? kAllGames.first,
+                      onReplay: () {
+                        AppHaptics.selection(ref);
+                        openGameScreen(
+                          context,
+                          ref,
+                          GameLaunchConfig(
+                            gameId: entry.gameId,
+                            replayId: entry.id,
+                          ),
+                        );
+                      },
+                      onDelete: () {
+                        AppHaptics.light(ref);
+                        ref
+                            .read(arcadeStoreProvider.notifier)
+                            .deleteHistoryEntry(entry.gameId, entry.id);
+                      },
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
   }
 }
 
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({
+class _KpiItem extends StatelessWidget {
+  const _KpiItem({
     required this.label,
     required this.value,
-    required this.accent,
+    required this.color,
   });
 
   final String label;
   final String value;
-  final Color accent;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-                color: palette.textMuted,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              value,
-              style: Styles.tabular.copyWith(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: accent,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GameRatingCard extends StatelessWidget {
-  const _GameRatingCard({required this.game, required this.stats});
-
-  final GameMeta game;
-  final GameStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        leading: GameIcon(game: game, size: 36),
-        title: Text(
-          game.name,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
           style: TextStyle(
+            fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            color: palette.textStrong,
-          ),
-        ),
-        subtitle: Text(
-          '${stats.gamesPlayed} played • ${stats.wins}W / ${stats.draws}D / ${stats.losses}L • Peak ${stats.rating.peakRating.round()}',
-          style: Styles.tabular.copyWith(
-            fontSize: 11.5,
+            letterSpacing: 0.6,
             color: palette.textMuted,
           ),
         ),
-        trailing: RatingBadge(
-          rating: stats.rating.rating,
-          rd: stats.rating.rd,
-          delta: stats.rating.lastDelta,
+        const SizedBox(height: 3),
+        Text(
+          value,
+          style: Styles.kpiValue.copyWith(color: color),
         ),
-        children: [
-          RatingSparkline(points: stats.ratingHistory),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'ENGINE RATINGS (LEVELS 1–8)',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-                color: palette.textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final level in kDifficultyLevels)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceDeep,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: palette.borderSubtle),
-                  ),
-                  child: Text(
-                    'L$level: ${Glicko2Helper.formatRating(stats.engineRatings[level]?.rating ?? Glicko2Helper.initialEngineRating(game.id, level).toDouble(), stats.engineRatings[level]?.rd ?? kDefaultEngineRd)}',
-                    style: Styles.tabular.copyWith(
-                      fontSize: 11.5,
-                      color: palette.textStrong,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({
+class _RatingLadderRow extends StatelessWidget {
+  const _RatingLadderRow({
+    required this.game,
+    required this.stats,
+    required this.onTap,
+  });
+
+  final GameMeta game;
+  final GameStats stats;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final sub = stats.gamesPlayed > 0
+        ? '${stats.gamesPlayed} games • ${stats.wins}W / ${stats.draws}D / ${stats.losses}L • Peak ${stats.rating.peakRating.round()}'
+        : '${game.engineName} • No games yet';
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      leading: GameIcon(game: game, size: 38),
+      title: Text(
+        game.name,
+        style: TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
+          color: palette.textStrong,
+        ),
+      ),
+      subtitle: Text(
+        sub,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Styles.tabular.copyWith(
+          fontSize: 12,
+          color: palette.textMuted,
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RatingBadge(
+            rating: stats.rating.rating,
+            rd: stats.rating.rd,
+            delta: stats.rating.lastDelta,
+            compact: true,
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: palette.textMuted,
+          ),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
     required this.entry,
     required this.game,
     required this.onReplay,
@@ -396,131 +554,89 @@ class _HistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final (badgeText, badgeColor) = switch (entry.outcomeForUser) {
-      'win' || 'p1_win' => ('WIN', palette.green),
-      'loss' || 'p2_win' => ('LOSS', palette.red),
-      _ => ('DRAW', palette.amber),
+      'win' || 'p1_win' => ('W', palette.green),
+      'loss' || 'p2_win' => ('L', palette.red),
+      _ => ('D', palette.amber),
     };
-    final dateText = entry.endedAt > 0
-        ? DateFormat('MMM d, HH:mm')
-            .format(DateTime.fromMillisecondsSinceEpoch(entry.endedAt))
-        : '';
+    final relTime = formatRelativeTime(entry.endedAt);
     final modeText = entry.mode == 'pvp'
         ? 'OTB'
         : 'AI L${entry.difficulty ?? "4"}';
 
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: GameIcon(game: game, size: 36),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Text(
-                badgeText,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: badgeColor,
-                ),
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(12, 2, 6, 2),
+      leading: GameIcon(game: game, size: 36),
+      title: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              badgeText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: badgeColor,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${game.name} • $modeText',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: palette.textStrong,
-                ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${game.name} • $modeText',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: palette.textStrong,
               ),
             ),
-            if (entry.ratingDelta != null)
-              Text(
-                Glicko2Helper.formatDelta(entry.ratingDelta),
-                style: Styles.tabular.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: entry.ratingDelta! >= 0 ? palette.green : palette.red,
-                ),
+          ),
+          if (entry.ratingDelta != null)
+            Text(
+              Glicko2Helper.formatDelta(entry.ratingDelta),
+              style: Styles.tabular.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: entry.ratingDelta! >= 0 ? palette.green : palette.red,
               ),
-          ],
-        ),
-        subtitle: Text(
-          '${entry.resultLabel} • ${entry.moveCount} moves${dateText.isNotEmpty ? ' • $dateText' : ''}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11.5, color: palette.textMuted),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Replay on board',
-              icon: Icon(Icons.replay_rounded, color: palette.accent, size: 20),
-              onPressed: onReplay,
             ),
-            IconButton(
-              tooltip: 'Delete entry',
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: palette.textMuted,
-                size: 19,
-              ),
-              onPressed: onDelete,
-            ),
-          ],
-        ),
-        onTap: onReplay,
+        ],
       ),
+      subtitle: Text(
+        '${entry.resultLabel} • ${entry.moveCount} moves${relTime.isNotEmpty ? ' • $relTime' : ''}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 12, color: palette.textMuted),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Replay on board',
+            icon: Icon(Icons.replay_rounded, color: palette.accent, size: 20),
+            visualDensity: VisualDensity.compact,
+            onPressed: onReplay,
+          ),
+          IconButton(
+            tooltip: 'Delete entry',
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: palette.textMuted,
+              size: 19,
+            ),
+            visualDensity: VisualDensity.compact,
+            onPressed: onDelete,
+          ),
+        ],
+      ),
+      onTap: onReplay,
     );
   }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? palette.accent : palette.text,
-      ),
-      selectedColor: palette.accent.withValues(alpha: 0.16),
-      backgroundColor: palette.surface,
-      side: BorderSide(color: selected ? palette.accent : palette.border),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-}
-
-String _formatDuration(int ms) {
-  if (ms <= 0) return '0m';
-  final totalMinutes = (ms / 60000).floor();
-  if (totalMinutes < 1) return '<1m';
-  final hours = totalMinutes ~/ 60;
-  final mins = totalMinutes % 60;
-  if (hours == 0) return '${mins}m';
-  return '${hours}h ${mins}m';
 }

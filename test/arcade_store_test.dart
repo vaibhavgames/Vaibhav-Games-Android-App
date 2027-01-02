@@ -6,6 +6,7 @@ import 'package:vaibhav_games/src/model/arcade_store.dart';
 import 'package:vaibhav_games/src/model/game_launch_config.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
 import 'package:vaibhav_games/src/model/glicko2.dart';
+import 'package:vaibhav_games/src/model/home_layout.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
 void main() {
@@ -193,5 +194,21 @@ void main() {
   test('ArcadeStore rejects invalid backup JSON', () {
     expect(ArcadeStore.parseBackupImport('not json').ok, isFalse);
     expect(ArcadeStore.parseBackupImport('{"foo":"bar"}').ok, isFalse);
+  });
+
+  test('HomeSectionPref round-trips order/toggles and appends new sections', () {
+    final custom = [
+      const HomeSectionPref(id: HomeSectionId.games, enabled: true),
+      const HomeSectionPref(id: HomeSectionId.quickPairing, enabled: false),
+    ];
+    final encoded = HomeSectionPref.encodeList(custom);
+    final decoded = HomeSectionPref.decodeList(encoded);
+
+    expect(decoded.first.id, HomeSectionId.games);
+    expect(decoded.first.enabled, isTrue);
+    expect(decoded[1].id, HomeSectionId.quickPairing);
+    expect(decoded[1].enabled, isFalse);
+    expect(decoded.length, HomeSectionId.values.length);
+    expect(HomeSectionPref.decodeList('bad json'), HomeSectionPref.defaults);
   });
 }

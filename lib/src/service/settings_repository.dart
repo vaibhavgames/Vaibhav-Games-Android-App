@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vaibhav_games/src/constants.dart';
 import 'package:vaibhav_games/src/model/app_settings.dart';
 import 'package:vaibhav_games/src/model/game_meta.dart';
+import 'package:vaibhav_games/src/model/home_layout.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>(
@@ -37,8 +38,18 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       prefs.getString(kSoundPackKey),
     );
     final pieceThemes = _parsePieceThemes(prefs.getString(kPieceThemesKey));
+    final homeLayout = HomeSectionPref.decodeList(
+      prefs.getString(kHomeLayoutKey),
+    );
+    final savedQuickPair = prefs.getString(kQuickPairGameKey);
+    final quickPairGameId =
+        savedQuickPair != null && findGameMeta(savedQuickPair) != null
+            ? savedQuickPair
+            : 'chess';
+
     return AppSettings(
       themeMode: themeMode,
+      pureBlackDark: prefs.getBool(kPureBlackDarkKey) ?? false,
       boardTheme: boardTheme,
       soundPack: soundPack,
       pieceThemes: pieceThemes,
@@ -46,6 +57,9 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       hapticsEnabled: prefs.getBool(kHapticsEnabledKey) ?? true,
       keepScreenOn: prefs.getBool(kKeepScreenOnKey) ?? true,
       compactWebChrome: prefs.getBool(kCompactChromeKey) ?? true,
+      gamesGridView: prefs.getBool(kGamesGridViewKey) ?? false,
+      quickPairGameId: quickPairGameId,
+      homeLayout: homeLayout,
     );
   }
 
@@ -84,6 +98,11 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       kUiThemeKey,
       state.webUiThemeFor(effectiveBrightness),
     );
+  }
+
+  Future<void> setPureBlackDark(bool enabled) async {
+    state = state.copyWith(pureBlackDark: enabled);
+    await _prefs.setBool(kPureBlackDarkKey, enabled);
   }
 
   Future<void> setBoardTheme(VaibhavBoardTheme theme) async {
@@ -156,5 +175,37 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   Future<void> setCompactWebChrome(bool enabled) async {
     state = state.copyWith(compactWebChrome: enabled);
     await _prefs.setBool(kCompactChromeKey, enabled);
+  }
+
+  Future<void> setGamesGridView(bool gridView) async {
+    state = state.copyWith(gamesGridView: gridView);
+    await _prefs.setBool(kGamesGridViewKey, gridView);
+  }
+
+  Future<void> setQuickPairGame(String gameId) async {
+    if (findGameMeta(gameId) == null) return;
+    state = state.copyWith(quickPairGameId: gameId);
+    await _prefs.setString(kQuickPairGameKey, gameId);
+  }
+
+  Future<void> setHomeLayout(List<HomeSectionPref> layout) async {
+    final immutable = List<HomeSectionPref>.unmodifiable(layout);
+    state = state.copyWith(homeLayout: immutable);
+    await _prefs.setString(
+      kHomeLayoutKey,
+      HomeSectionPref.encodeList(immutable),
+    );
+  }
+
+  Future<void> toggleHomeSection(HomeSectionId id, bool enabled) async {
+    final next = [
+      for (final item in state.homeLayout)
+        if (item.id == id) item.copyWith(enabled: enabled) else item,
+    ];
+    await setHomeLayout(next);
+  }
+
+  Future<void> resetHomeLayout() async {
+    await setHomeLayout(HomeSectionPref.defaults);
   }
 }

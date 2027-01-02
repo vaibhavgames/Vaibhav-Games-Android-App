@@ -14,7 +14,10 @@ import 'package:vaibhav_games/src/service/settings_repository.dart';
 import 'package:vaibhav_games/src/service/share_service.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 import 'package:vaibhav_games/src/widgets/game_icon.dart';
+import 'package:vaibhav_games/src/widgets/haptics.dart';
 import 'package:vaibhav_games/src/widgets/mini_board_preview.dart';
+import 'package:vaibhav_games/src/widgets/quick_launch_sheet.dart';
+import 'package:vaibhav_games/src/widgets/rating_badge.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -52,6 +55,7 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
   double _progress = 0;
   String? _errorMessage;
   bool _wakelockActive = false;
+  bool _zenMode = false;
 
   GameMeta get _game => findGameMeta(_currentGameId) ?? kAllGames.first;
 
@@ -68,7 +72,20 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
     if (_wakelockActive) {
       WakelockPlus.disable();
     }
+    if (_zenMode) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     super.dispose();
+  }
+
+  void _toggleZenMode() {
+    AppHaptics.selection(ref);
+    setState(() => _zenMode = !_zenMode);
+    if (_zenMode) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
   }
 
   Future<void> _applyWakelock(bool enabled) async {
@@ -104,7 +121,11 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
           ? settings.webUiThemeFor(MediaQuery.platformBrightnessOf(context)) ==
               'light'
           : settings.themeMode == ThemeMode.light;
-      final bg = isLight ? VaibhavColors.lightBg : VaibhavColors.darkBg;
+      final bg = isLight
+          ? VaibhavColors.lightBg
+          : (settings.pureBlackDark
+              ? VaibhavColors.amoledBg
+              : VaibhavColors.darkBg);
 
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -129,6 +150,7 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
             onPageFinished: (_) {
               if (!mounted) return;
               setState(() => _isLoading = false);
+              _pushSettingsToWebView(ref.read(appSettingsProvider));
             },
             onWebResourceError: (error) {
               if (error.isForMainFrame == true && mounted) {
@@ -260,6 +282,7 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
       case 'page_ready':
         if (mounted) {
           setState(() => _isLoading = false);
+          _pushSettingsToWebView(ref.read(appSettingsProvider));
         }
     }
   }
@@ -279,11 +302,30 @@ class _GameWebViewScreenState extends ConsumerState<GameWebViewScreen> {
     await controller.loadRequest(uri);
   }
 
+  Future<void> _launchNewConfiguredGame() async {
+    final store = ref.read(arcadeStoreProvider);
+    final config = await showQuickLaunchSheet(
+      context,
+      game: _game,
+      store: store,
+    );
+    if (config == null || !mounted) return;
+    if (config.hasPreferenceOverrides) {
+      await ref.read(arcadeStoreProvider.notifier).applyLaunchConfig(config);
+    }
+    await _navigateToGame(config.gameId, query: config.toQueryString());
+  }
+
   void _pushSettingsToWebView(AppSettings next) {
     final controller = _controller;
-    if (controller == null) return;
+    if (controller == null || !mounted) return;
     final brightness = MediaQuery.platformBrightnessOf(context);
     final uiTheme = next.webUiThemeFor(brightness);
+    final isLight = uiTheme == 'light';
+    final bg = isLight
+        ? VaibhavColors.lightBg
+        : (next.pureBlackDark ? VaibhavColors.amoledBg : VaibhavColors.darkBg);
+    controller.setBackgroundColor(bg);
     final js = '''
 if (window.__vaibhavAndroid) {
   window.__vaibhavAndroid.applyTheme(${jsonEncode(uiTheme)}, ${jsonEncode(next.boardTheme.id)});
@@ -295,6 +337,209 @@ if (window.__vaibhavAndroid) {
 ''';
     controller.runJavaScript(js);
     _applyWakelock(next.keepScreenOn);
+  }
+
+  Future<void> _showGameSwitcherSheet() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final palette = context.palette;
+            final store = ref.watch(arcadeStoreProvider);
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Text(
+                        'Switch game',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textStrong,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        itemCount: kAllGames.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final g = kAllGames[index];
+                          final selected = g.id == _currentGameId;
+                          final stats = store.statsFor(g.id);
+                          final hasActive = store.activeGames.containsKey(g.id);
+                          return Material(
+                            color: selected
+                                ? palette.accent.withValues(alpha: 0.14)
+                                : palette.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              leading: GameIcon(game: g, size: 36),
+                              title: Row(
+                                children: [
+                                  Text(
+                                    g.name,
+                                    style: TextStyle(
+                                      fontWeight: selected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: palette.textStrong,
+                                    ),
+                                  ),
+                                  if (hasActive && !selected) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: palette.accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Text(
+                                g.engineName,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.textMuted,
+                                ),
+                              ),
+                              trailing: selected
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color: palette.accent,
+                                    )
+                                  : RatingBadge(
+                                      rating: stats.rating.rating,
+                                      rd: stats.rating.rd,
+                                      compact: true,
+                                    ),
+                              onTap: () {
+                                AppHaptics.selection(ref);
+                                Navigator.of(context).pop(g.id);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (picked != null && picked != _currentGameId) {
+      await _navigateToGame(picked);
+    }
+  }
+
+  Future<void> _showGameMenuSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final palette = context.palette;
+            final settings = ref.watch(appSettingsProvider);
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.add_circle_outline_rounded),
+                      title: Text('New ${_game.shortName} game'),
+                      subtitle: const Text('Configure mode, AI level & clock'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _launchNewConfiguredGame();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz_rounded),
+                      title: const Text('Switch game'),
+                      subtitle: const Text('Jump to any of the 8 offline games'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showGameSwitcherSheet();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.palette_outlined),
+                      title: const Text('Appearance & board'),
+                      subtitle: Text(
+                        '${settings.boardTheme.label} board • ${settings.soundPack.label} sounds',
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showQuickThemeSheet();
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        _zenMode
+                            ? Icons.fullscreen_exit_rounded
+                            : Icons.fullscreen_rounded,
+                      ),
+                      title: Text(
+                        _zenMode ? 'Exit focus mode' : 'Focus mode',
+                      ),
+                      subtitle: const Text('Hide app bar for maximum board space'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _toggleZenMode();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.refresh_rounded),
+                      title: const Text('Reload board'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _controller?.reload();
+                      },
+                    ),
+                    Divider(color: palette.borderSubtle),
+                    ListTile(
+                      leading: const Icon(Icons.arrow_back_rounded),
+                      title: const Text('Back to lobby'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).maybePop();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _showQuickThemeSheet() async {
@@ -312,7 +557,7 @@ if (window.__vaibhavAndroid) {
 
             return SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -320,7 +565,7 @@ if (window.__vaibhavAndroid) {
                     Text(
                       'Appearance',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: palette.textStrong,
                       ),
@@ -346,18 +591,18 @@ if (window.__vaibhavAndroid) {
                       ],
                       selected: {current.themeMode},
                       onSelectionChanged: (val) {
+                        AppHaptics.selection(ref);
                         ref
                             .read(appSettingsProvider.notifier)
                             .setThemeMode(val.first);
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Text(
-                      'SOUND PACK',
+                      'Sound pack',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
                         color: palette.textMuted,
                       ),
                     ),
@@ -372,18 +617,18 @@ if (window.__vaibhavAndroid) {
                       ],
                       selected: {current.soundPack},
                       onSelectionChanged: (val) {
+                        AppHaptics.selection(ref);
                         ref
                             .read(appSettingsProvider.notifier)
                             .setSoundPack(val.first);
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Text(
-                      'BOARD THEME',
+                      'Board theme',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
                         color: palette.textMuted,
                       ),
                     ),
@@ -394,19 +639,26 @@ if (window.__vaibhavAndroid) {
                       children: [
                         for (final theme in VaibhavBoardTheme.values)
                           InkWell(
-                            onTap: () => ref
-                                .read(appSettingsProvider.notifier)
-                                .setBoardTheme(theme),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
+                            onTap: () {
+                              AppHaptics.selection(ref);
+                              ref
+                                  .read(appSettingsProvider.notifier)
+                                  .setBoardTheme(theme);
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
                               padding: const EdgeInsets.all(5),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(10),
+                                color: current.boardTheme == theme
+                                    ? palette.accent.withValues(alpha: 0.16)
+                                    : palette.surfaceDeep,
                                 border: Border.all(
                                   color: current.boardTheme == theme
                                       ? palette.accent
-                                      : palette.border,
-                                  width: current.boardTheme == theme ? 2 : 1,
+                                      : Colors.transparent,
+                                  width: 1.8,
                                 ),
                               ),
                               child: Column(
@@ -415,7 +667,7 @@ if (window.__vaibhavAndroid) {
                                   MiniBoardPreview(
                                     boardTheme: theme,
                                     size: 42,
-                                    showHighlight: false,
+                                    showHighlight: current.boardTheme == theme,
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
@@ -425,7 +677,9 @@ if (window.__vaibhavAndroid) {
                                       fontWeight: current.boardTheme == theme
                                           ? FontWeight.w700
                                           : FontWeight.w500,
-                                      color: palette.textStrong,
+                                      color: current.boardTheme == theme
+                                          ? palette.accent
+                                          : palette.textStrong,
                                     ),
                                   ),
                                 ],
@@ -435,13 +689,12 @@ if (window.__vaibhavAndroid) {
                       ],
                     ),
                     if (gameMeta.pieceThemes.isNotEmpty) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       Text(
-                        '${gameMeta.name.toUpperCase()} PIECE THEME',
+                        '${gameMeta.name} piece style',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: 0.7,
                           color: palette.textMuted,
                         ),
                       ),
@@ -454,22 +707,28 @@ if (window.__vaibhavAndroid) {
                             ChoiceChip(
                               label: Text(option.label),
                               selected: activePieceTheme == option.value,
-                              onSelected: (_) => ref
-                                  .read(appSettingsProvider.notifier)
-                                  .setPieceTheme(gameMeta.id, option.value),
+                              onSelected: (_) {
+                                AppHaptics.selection(ref);
+                                ref
+                                    .read(appSettingsProvider.notifier)
+                                    .setPieceTheme(gameMeta.id, option.value);
+                              },
                             ),
                         ],
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Compact mobile view'),
                       subtitle: const Text('Hide redundant web header & footer'),
                       value: current.compactWebChrome,
-                      onChanged: (v) => ref
-                          .read(appSettingsProvider.notifier)
-                          .setCompactWebChrome(v),
+                      onChanged: (v) {
+                        AppHaptics.selection(ref);
+                        ref
+                            .read(appSettingsProvider.notifier)
+                            .setCompactWebChrome(v);
+                      },
                     ),
                   ],
                 ),
@@ -490,156 +749,231 @@ if (window.__vaibhavAndroid) {
       _pushSettingsToWebView(next);
     });
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: PopupMenuButton<String>(
-          tooltip: 'Switch game',
-          onSelected: (id) => _navigateToGame(id),
-          itemBuilder: (context) => [
-            for (final g in kAllGames)
-              PopupMenuItem<String>(
-                value: g.id,
-                child: Row(
-                  children: [
-                    GameIcon(game: g, size: 28),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        g.name,
-                        style: TextStyle(
-                          fontWeight: g.id == _currentGameId
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
+    final content = _errorMessage != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 46,
+                    color: palette.red,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: palette.textStrong),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => _initServerAndWebView(
+                      _currentGameId == widget.initialConfig.gameId
+                          ? widget.initialConfig
+                          : GameLaunchConfig(gameId: _currentGameId),
                     ),
-                    if (g.id == _currentGameId)
-                      Icon(Icons.check_rounded, size: 18, color: palette.accent),
-                  ],
-                ),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry'),
+                  ),
+                ],
               ),
-          ],
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+            ),
+          )
+        : Stack(
             children: [
-              GameIcon(game: _game, size: 30),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+              if (_controller != null) WebViewWidget(controller: _controller!),
+              if (_isLoading)
+                ColoredBox(
+                  color: palette.bg,
+                  child: Center(
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(
-                          child: Text(
-                            _game.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: palette.textStrong,
+                        GameIcon(game: _game, size: 64),
+                        const SizedBox(height: 14),
+                        Text(
+                          _game.name,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textStrong,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Loading ${_game.engineName} offline...',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: 140,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: _progress > 0 && _progress < 1
+                                  ? _progress
+                                  : null,
+                              minHeight: 3,
+                              color: palette.accent,
+                              backgroundColor: palette.surfaceElevated,
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: 20,
-                          color: palette.textMuted,
-                        ),
                       ],
                     ),
-                    Text(
-                      '${_game.engineName} • Offline',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: palette.textMuted,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
             ],
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: settings.soundEnabled ? 'Mute sound' : 'Unmute sound',
-            icon: Icon(
-              settings.soundEnabled
-                  ? Icons.volume_up_rounded
-                  : Icons.volume_off_rounded,
-            ),
-            onPressed: () => ref
-                .read(arcadeStoreProvider.notifier)
-                .setSoundEnabled(!settings.soundEnabled),
-          ),
-          IconButton(
-            tooltip: 'Appearance & board theme',
-            icon: const Icon(Icons.palette_outlined),
-            onPressed: _showQuickThemeSheet,
-          ),
-          IconButton(
-            tooltip: 'Reload game',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => _controller?.reload(),
-          ),
-        ],
-        bottom: _isLoading
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(
-                  value: _progress > 0 && _progress < 1 ? _progress : null,
-                  minHeight: 2,
-                  color: palette.accent,
-                  backgroundColor: palette.surfaceDeep,
-                ),
-              )
-            : null,
-      ),
-      body: SafeArea(
-        top: false,
-        child: _errorMessage != null
-            ? Center(
+          );
+
+    return Scaffold(
+      backgroundColor: palette.bg,
+      appBar: _zenMode
+          ? null
+          : AppBar(
+              titleSpacing: 0,
+              title: InkWell(
+                onTap: () {
+                  AppHaptics.selection(ref);
+                  _showGameSwitcherSheet();
+                },
+                borderRadius: BorderRadius.circular(10),
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 44,
-                        color: palette.red,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: palette.textStrong),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: () => _initServerAndWebView(
-                          _currentGameId == widget.initialConfig.gameId
-                              ? widget.initialConfig
-                              : GameLaunchConfig(gameId: _currentGameId),
+                      GameIcon(game: _game, size: 30),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _game.name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.textStrong,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  size: 20,
+                                  color: palette.textMuted,
+                                ),
+                              ],
+                            ),
+                            Text(
+                              '${_game.engineName} • Offline',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Retry'),
                       ),
                     ],
                   ),
                 ),
-              )
-            : _controller == null
-                ? Center(
-                    child: CircularProgressIndicator(color: palette.accent),
-                  )
-                : WebViewWidget(controller: _controller!),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: settings.soundEnabled ? 'Mute sound' : 'Unmute sound',
+                  icon: Icon(
+                    settings.soundEnabled
+                        ? Icons.volume_up_outlined
+                        : Icons.volume_off_outlined,
+                  ),
+                  onPressed: () {
+                    AppHaptics.selection(ref);
+                    ref
+                        .read(arcadeStoreProvider.notifier)
+                        .setSoundEnabled(!settings.soundEnabled);
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Appearance & board theme',
+                  icon: const Icon(Icons.palette_outlined),
+                  onPressed: () {
+                    AppHaptics.selection(ref);
+                    _showQuickThemeSheet();
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Game menu',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onPressed: () {
+                    AppHaptics.selection(ref);
+                    _showGameMenuSheet();
+                  },
+                ),
+              ],
+            ),
+      body: SafeArea(
+        top: _zenMode,
+        child: Stack(
+          children: [
+            content,
+            if (_zenMode)
+              Positioned(
+                top: 8,
+                right: 10,
+                child: Material(
+                  color: palette.surface.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(20),
+                  elevation: 2,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _toggleZenMode,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.fullscreen_exit_rounded,
+                            size: 18,
+                            color: palette.textStrong,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Exit',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textStrong,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

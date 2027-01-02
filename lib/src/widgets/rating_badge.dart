@@ -3,7 +3,7 @@ import 'package:vaibhav_games/src/model/glicko2.dart';
 import 'package:vaibhav_games/src/styles/styles.dart';
 import 'package:vaibhav_games/src/styles/vaibhav_colors.dart';
 
-/// Compact tabular Glicko-2 rating chip with optional delta indicator.
+/// Compact tabular Glicko-2 rating badge with subtle delta arrow matching Lichess v2.
 class RatingBadge extends StatelessWidget {
   const RatingBadge({
     super.key,
@@ -30,13 +30,12 @@ class RatingBadge extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 4,
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 3 : 5,
       ),
       decoration: BoxDecoration(
         color: palette.surfaceDeep,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: palette.borderSubtle),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -44,7 +43,7 @@ class RatingBadge extends StatelessWidget {
           Text(
             text,
             style: Styles.tabular.copyWith(
-              fontSize: compact ? 11.5 : 13,
+              fontSize: compact ? 12 : 13.5,
               fontWeight: FontWeight.w700,
               color: palette.textStrong,
             ),

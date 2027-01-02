@@ -2,40 +2,48 @@ import 'package:material_ui/material_ui.dart';
 
 /// Authentic Lichess (lila) dark & light palette matching `vaibhavgames.github.io/site.css`.
 abstract final class VaibhavColors {
-  // Dark theme
+  // Dark theme (warm Lichess v2 obsidian)
   static const darkBg = Color(0xFF161512);
-  static const darkBgTop = Color(0xFF262421);
-  static const darkSurface = Color(0xFF262421);
-  static const darkSurfaceElevated = Color(0xFF302E2C);
-  static const darkSurfaceHover = Color(0xFF3C3934);
-  static const darkSurfaceDeep = Color(0xFF1D1B19);
-  static const darkBorder = Color(0xFF403D39);
-  static const darkBorderSubtle = Color(0x14FFFFFF);
+  static const darkBgTop = Color(0xFF211F1C);
+  static const darkSurface = Color(0xFF211F1C);
+  static const darkSurfaceElevated = Color(0xFF2C2A26);
+  static const darkSurfaceHover = Color(0xFF383530);
+  static const darkSurfaceDeep = Color(0xFF191714);
+  static const darkBorder = Color(0xFF35322D);
+  static const darkBorderSubtle = Color(0x17FFFFFF);
   static const darkText = Color(0xFFBABABA);
-  static const darkTextStrong = Color(0xFFE6E3DF);
-  static const darkTextMuted = Color(0xFF8C8984);
+  static const darkTextStrong = Color(0xFFECEAE6);
+  static const darkTextMuted = Color(0xFF918E88);
   static const darkTextDim = Color(0xFF6E6B66);
 
-  // Light theme
-  static const lightBg = Color(0xFFEDEBE9);
+  // True Black (AMOLED) dark theme matching Lichess v2
+  static const amoledBg = Color(0xFF000000);
+  static const amoledSurface = Color(0xFF12110F);
+  static const amoledSurfaceElevated = Color(0xFF1B1A17);
+  static const amoledSurfaceDeep = Color(0xFF080807);
+  static const amoledBorder = Color(0xFF262421);
+  static const amoledBorderSubtle = Color(0x14FFFFFF);
+
+  // Light theme (clean soft Lichess v2 paper)
+  static const lightBg = Color(0xFFEFEDEA);
   static const lightBgTop = Color(0xFFFFFFFF);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightSurfaceElevated = Color(0xFFF5F3F0);
-  static const lightSurfaceHover = Color(0xFFE7E4E0);
-  static const lightSurfaceDeep = Color(0xFFF0EEEB);
-  static const lightBorder = Color(0xFFD5D2CE);
-  static const lightBorderSubtle = Color(0x14000000);
-  static const lightText = Color(0xFF4D4D4D);
-  static const lightTextStrong = Color(0xFF1F1F1F);
-  static const lightTextMuted = Color(0xFF757575);
-  static const lightTextDim = Color(0xFF969696);
+  static const lightSurfaceElevated = Color(0xFFF6F5F2);
+  static const lightSurfaceHover = Color(0xFFE8E5E1);
+  static const lightSurfaceDeep = Color(0xFFF2F0EC);
+  static const lightBorder = Color(0xFFDCD9D4);
+  static const lightBorderSubtle = Color(0x12000000);
+  static const lightText = Color(0xFF4A4A4A);
+  static const lightTextStrong = Color(0xFF1B1B1B);
+  static const lightTextMuted = Color(0xFF6E6D6A);
+  static const lightTextDim = Color(0xFF94938F);
 
   // Shared Lichess accents
   static const accentBlue = Color(0xFF3692E7);
   static const accentBlueLight = Color(0xFF1B78D0);
   static const green = Color(0xFF629924);
   static const greenLight = Color(0xFF53841D);
-  static const amber = Color(0xFFBF811D);
+  static const amber = Color(0xFFD59120);
   static const red = Color(0xFFCC3333);
 }
 
@@ -193,6 +201,22 @@ class VaibhavPalette extends ThemeExtension<VaibhavPalette> {
     surfaceDeep: VaibhavColors.darkSurfaceDeep,
     border: VaibhavColors.darkBorder,
     borderSubtle: VaibhavColors.darkBorderSubtle,
+    text: VaibhavColors.darkText,
+    textStrong: VaibhavColors.darkTextStrong,
+    textMuted: VaibhavColors.darkTextMuted,
+    accent: VaibhavColors.accentBlue,
+    green: VaibhavColors.green,
+    amber: VaibhavColors.amber,
+    red: VaibhavColors.red,
+  );
+
+  static const amoled = VaibhavPalette(
+    bg: VaibhavColors.amoledBg,
+    surface: VaibhavColors.amoledSurface,
+    surfaceElevated: VaibhavColors.amoledSurfaceElevated,
+    surfaceDeep: VaibhavColors.amoledSurfaceDeep,
+    border: VaibhavColors.amoledBorder,
+    borderSubtle: VaibhavColors.amoledBorderSubtle,
     text: VaibhavColors.darkText,
     textStrong: VaibhavColors.darkTextStrong,
     textMuted: VaibhavColors.darkTextMuted,

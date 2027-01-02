@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vaibhav_games/src/constants.dart';
@@ -18,6 +19,7 @@ class _VaibhavGamesAppState extends ConsumerState<VaibhavGamesApp> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     // Warm up the loopback asset server on app launch so opening any game is instant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -34,7 +36,7 @@ class _VaibhavGamesAppState extends ConsumerState<VaibhavGamesApp> {
       title: kAppName,
       debugShowCheckedModeBanner: false,
       theme: VaibhavTheme.light(),
-      darkTheme: VaibhavTheme.dark(),
+      darkTheme: VaibhavTheme.dark(pureBlack: settings.pureBlackDark),
       themeMode: settings.themeMode,
       home: const MainTabScaffold(),
     );

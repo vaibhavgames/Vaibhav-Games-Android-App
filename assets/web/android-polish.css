@@ -1,5 +1,5 @@
 /* =========================================================================
-   Vaibhav Games — Android Mobile WebView Polish
+   Vaibhav Games — Android Mobile WebView Polish (Lichess Mobile v2 Feel)
    Removes redundant web navigation chrome inside the Flutter tab scaffold
    while preserving 100% of every game's board, controls, clocks, history,
    modals, replays, and export buttons.
@@ -9,6 +9,7 @@ html,
 body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -33,7 +34,14 @@ html[data-vaibhav-chrome="compact"] .page,
 html[data-vaibhav-chrome="compact"] .game-shell,
 html[data-vaibhav-chrome="compact"] main {
   padding-top: 8px !important;
-  padding-bottom: 16px !important;
+  padding-bottom: 18px !important;
+}
+
+/* Match Flutter Lichess Mobile v2 rounded borderless surfaces */
+html[data-vaibhav-chrome="compact"] .card,
+html[data-vaibhav-chrome="compact"] .panel,
+html[data-vaibhav-chrome="compact"] .controls-card {
+  border-radius: 12px !important;
 }
 
 @media (max-width: 600px) {
@@ -42,10 +50,17 @@ html[data-vaibhav-chrome="compact"] main {
     padding-right: 8px !important;
   }
 
-  /* Ensure comfortable touch targets on compact controls */
+  /* Comfortable mobile touch targets matching Material 3 / Lichess v2 */
   .seg-btn,
   .chip-btn,
   .btn {
-    min-height: 36px;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  /* Reduce visual clutter from hairline borders on tight phone screens */
+  html[data-vaibhav-chrome="compact"] .board-wrap,
+  html[data-vaibhav-chrome="compact"] .board-container {
+    border-radius: 6px;
   }
 }
